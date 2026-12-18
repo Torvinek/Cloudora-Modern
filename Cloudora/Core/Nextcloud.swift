@@ -1,0 +1,192 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+private final class RedirectPolicy: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+enum HTTP {
+    static let session: URLSession = {
+        let c = URLSessionConfiguration.ephemeral
+        c.urlCache = nil
+        c.urlCredentialStorage = nil
+        c.httpCookieStorage = nil
+        c.httpMaximumConnectionsPerHost = 4
+        c.timeoutIntervalForRequest = 45
+        c.timeoutIntervalForResource = 3600
+        return URLSession(configuration: c, delegate: RedirectPolicy(), delegateQueue: nil)
+    }()
+
+    @discardableResult
+    static func check(_ response: URLResponse) throws -> Int {
+        guard let status = (response as? HTTPURLResponse)?.statusCode else { throw CloudError.response }
+        guard (200..<300).contains(status) else { throw CloudError.http(status) }
+        return status
+    }
+
+    static func loginPost(_ url: URL, fields: [String:String] = [:]) async throws -> Data {
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("Cloudora Modern iOS", forHTTPHeaderField: "User-Agent")
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Paths.form(fields)
+        let (data, response) = try await session.data(for: request)
+        try check(response)
+        return data
+    }
+}
+
+struct LoginFlow: Decodable {
+    struct Poll: Decodable { let token: String; let endpoint: URL }
+    struct Result: Decodable { let server: String; let loginName: String; let appPassword: String }
+    let login: URL
+    let poll: Poll
+
+    static func start(_ server: URL) async throws -> LoginFlow {
+        let data = try await HTTP.loginPost(server.appendingPathComponent("index.php/login/v2"))
+        let flow = try JSONDecoder().decode(Self.self, from: data)
+        guard Paths.sameOrigin(server, flow.login), Paths.sameOrigin(server, flow.poll.endpoint)
+        else { throw CloudError.address }
+        return flow
+    }
+
+    func wait(for server: URL) async throws -> Result {
+        let deadline = Date().addingTimeInterval(1200)
+        while Date() < deadline {
+            try await Task.sleep(nanoseconds: 2_500_000_000)
+            do {
+                let data = try await HTTP.loginPost(poll.endpoint, fields: ["token": poll.token])
+                let result = try JSONDecoder().decode(Result.self, from: data)
+                guard Paths.sameOrigin(server, try Paths.server(result.server)) else { throw CloudError.address }
+                return result
+            } catch CloudError.http(404) { continue }
+        }
+        throw CloudError.timeout
+    }
+}
+
+private struct OCS<T: Decodable>: Decodable {
+    struct Body: Decodable {
+        struct Meta: Decodable { let statuscode: Int }
+        let meta: Meta
+        let data: T
+    }
+    let ocs: Body
+}
+
+struct Nextcloud {
+    let account: Account
+    var dav: URL { account.server.appendingPathComponent("remote.php/dav", isDirectory: true) }
+    var root: URL { dav.appendingPathComponent("files").appendingPathComponent(account.uid, isDirectory: true) }
+
+    func request(_ url: URL, _ method: String) throws -> URLRequest {
+        guard Paths.sameOrigin(account.server, url) else { throw CloudError.address }
+        var r = URLRequest(url: url)
+        r.httpMethod = method
+        let token = Data((account.login + ":" + account.password).utf8).base64EncodedString()
+        r.setValue("Basic " + token, forHTTPHeaderField: "Authorization")
+        return r
+    }
+
+    private func ocs<T: Decodable>(_ path: String, fields: [String:String]? = nil) async throws -> T {
+        let target = account.server.appendingPathComponent("ocs/v2.php/" + path)
+        guard let url = URL(string: target.absoluteString + "?format=json") else { throw CloudError.address }
+        var r = try request(url, fields == nil ? "GET" : "POST")
+        r.setValue("true", forHTTPHeaderField: "OCS-APIRequest")
+        r.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let fields = fields {
+            r.httpBody = Paths.form(fields)
+            r.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        }
+        let (data, response) = try await HTTP.session.data(for: r)
+        try HTTP.check(response)
+        let body = try JSONDecoder().decode(OCS<T>.self, from: data).ocs
+        guard [100, 200].contains(body.meta.statuscode) else { throw CloudError.http(body.meta.statuscode) }
+        return body.data
+    }
+
+    func profile() async throws -> Profile { try await ocs("cloud/user") }
+
+    func share(_ path: String) async throws -> URL {
+        struct Share: Decodable { let url: URL }
+        let item: Share = try await ocs("apps/files_sharing/api/v1/shares",
+            fields: ["path": path, "shareType": "3", "permissions": "1"])
+        guard item.url.scheme == "https", item.url.user == nil, item.url.password == nil else { throw CloudError.address }
+        return item.url
+    }
+
+    enum Listing { case folder(String), photos(Int), favorites }
+
+    func list(_ listing: Listing) async throws -> [Entry] {
+        let xml: String
+        var r: URLRequest
+        var skip = ""
+        switch listing {
+        case .folder(let path):
+            skip = path
+            r = try request(Paths.file(root, path).appendingPathComponent("", isDirectory: true), "PROPFIND")
+            r.setValue("1", forHTTPHeaderField: "Depth")
+            xml = DAV.list
+        case .favorites:
+            r = try request(root, "REPORT")
+            xml = DAV.stars
+        case .photos(let limit):
+            r = try request(dav, "SEARCH")
+            xml = DAV.photos(account.uid, limit: limit)
+        }
+        r.setValue("application/xml; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        r.httpBody = Data(xml.utf8)
+        let (data, response) = try await HTTP.session.data(for: r)
+        try HTTP.check(response)
+        return try MultiStatus(root: root).read(data).filter { $0.path != skip }
+    }
+
+    func change(_ method: String, path: String, destination: String? = nil, star: Bool? = nil) async throws {
+        guard !path.isEmpty else { throw CloudError.name }
+        var r = try request(Paths.file(root, path), method)
+        if let destination = destination {
+            r.setValue(try Paths.file(root, destination).absoluteString, forHTTPHeaderField: "Destination")
+            r.setValue("F", forHTTPHeaderField: "Overwrite")
+        }
+        if let star = star {
+            r.setValue("application/xml; charset=utf-8", forHTTPHeaderField: "Content-Type")
+            r.httpBody = Data(DAV.star(star).utf8)
+        }
+        let (data, response) = try await HTTP.session.data(for: r)
+        if try HTTP.check(response) == 207 { _ = try MultiStatus(root: root, writing: true).read(data) }
+    }
+
+    func upload(_ file: URL, to path: String) async throws {
+        var r = try request(Paths.file(root, path), "PUT")
+        r.setValue("*", forHTTPHeaderField: "If-None-Match")
+        r.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+        let (_, response) = try await HTTP.session.upload(for: r, fromFile: file)
+        try HTTP.check(response)
+    }
+
+    func download(_ path: String, to file: URL) async throws {
+        let r = try request(Paths.file(root, path), "GET")
+        let (tmp, response) = try await HTTP.session.download(for: r)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        try HTTP.check(response)
+        try Task.checkCancellation()
+        try FileManager.default.moveItem(at: tmp, to: file)
+    }
+
+    func thumbnail(_ path: String) async throws -> Data {
+        let target = account.server.appendingPathComponent("index.php/core/preview.png")
+        var parts = URLComponents(url: target, resolvingAgainstBaseURL: false)
+        parts?.percentEncodedQuery = String(decoding: Paths.form(["file":path, "x":"320", "y":"320", "a":"1"]), as: UTF8.self)
+        guard let url = parts?.url else { throw CloudError.address }
+        let (data, response) = try await HTTP.session.data(for: request(url, "GET"))
+        try HTTP.check(response)
+        return data
+    }
+}

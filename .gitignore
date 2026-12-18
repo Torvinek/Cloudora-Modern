@@ -1,0 +1,13 @@
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+.DS_Store
+*.ipa
+*.p12
+*.mobileprovision
+.env
+__pycache__/
+*.xcresult
+.build/
+.swiftpm/

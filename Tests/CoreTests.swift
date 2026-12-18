@@ -1,0 +1,48 @@
+import XCTest
+@testable import Cloudora
+
+final class CoreTests: XCTestCase {
+    private let root = URL(string: "https://cloud.example.org/nc/remote.php/dav/files/user/")!
+
+    func testCredentialsStayOnServer() throws {
+        for raw in ["http://cloud.example.org", "https://name:pw@cloud.example.org", "https://test.org?q=1", ""] {
+            XCTAssertThrowsError(try Paths.server(raw))
+        }
+        let api = Nextcloud(account: Account(server: root, login: "login", password: "", uid: "user"))
+        XCTAssertThrowsError(try api.request(URL(string:"https://other.example.org")!, "GET"))
+        XCTAssertFalse(Paths.sameOrigin(root, URL(string:"https://cloud.example.org:8080/")!))
+    }
+
+    func testEncodedPaths() throws {
+        let path = "/żółć/100% + #?.txt"
+        let url = try Paths.file(root, path)
+        XCTAssertEqual(try Paths.relative(url.absoluteString, root: root), path)
+        XCTAssertThrowsError(try Paths.file(root, "/../foo"))
+        XCTAssertThrowsError(try Paths.relative(root.absoluteString + "x%2Fy", root: root))
+        XCTAssertThrowsError(try Paths.relative("/nc/remote.php/dav/files/user2/x", root: root))
+        XCTAssertEqual(String(decoding: Paths.form(["token":"+&= %"]), as: UTF8.self), "token=%2B%26%3D%20%25")
+    }
+
+    func testMultistatus() throws {
+        let xml = """
+        <d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">
+        <d:response><d:href>\(root.path)/Album%201/</d:href>
+        <d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype><oc:favorite>1</oc:favorite>
+        </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
+        <d:propstat><d:prop><oc:favorite/></d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat>
+        </d:response></d:multistatus>
+        """
+        let data = Data(xml.utf8)
+        let rows = try MultiStatus(root: root).read(data)
+        XCTAssertEqual(rows.map(\.path), ["/Album 1"])
+        XCTAssertTrue(try XCTUnwrap(rows.first).favorite)
+        XCTAssertTrue(try XCTUnwrap(rows.first).folder)
+        XCTAssertThrowsError(try MultiStatus(root: root, writing: true).read(data))
+        XCTAssertThrowsError(try MultiStatus(root: root).read(Data("<html/>".utf8)))
+    }
+
+    func testSearchAndNames() throws {
+        XCTAssertTrue(DAV.photos("a&b", limit: 50).contains("/files/a&amp;b"))
+        for name in ["..", ".", "  ", "a/b", "a\\b", "\n"] { XCTAssertThrowsError(try Paths.validate(name)) }
+    }
+}

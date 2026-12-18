@@ -1,0 +1,129 @@
+import Foundation
+
+func tr(_ key: String) -> String { NSLocalizedString(key, comment: "") }
+
+enum CloudError: Error, LocalizedError {
+    case address, name, response, timeout, keychain, permission, unsupported
+    case http(Int)
+    var errorDescription: String? {
+        switch self {
+        case .address: return tr("badAddress")
+        case .name: return tr("badName")
+        case .response: return tr("badResponse")
+        case .timeout: return tr("expired")
+        case .keychain: return tr("vaultError")
+        case .permission: return tr("noAccess")
+        case .unsupported: return tr("unsupported")
+        case .http(401): return tr("unauthorized")
+        case .http(403): return tr("noAccess")
+        case .http(404): return tr("missing")
+        case .http(409), .http(412): return tr("conflict")
+        case .http(507): return tr("noSpace")
+        case .http(let code): return "\(tr("httpError")) \(code)"
+        }
+    }
+}
+
+func message(_ error: Error) -> String {
+    if let urlError = error as? URLError {
+        switch urlError.code {
+        case .serverCertificateUntrusted, .serverCertificateHasBadDate,
+             .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot, .secureConnectionFailed:
+            return tr("tlsError")
+        default: return tr("connectionError")
+        }
+    }
+    return (error as? CloudError)?.errorDescription ?? tr("operationError")
+}
+
+struct Account: Codable, Identifiable {
+    var id = UUID()
+    let server: URL
+    let login: String
+    let password: String
+    var uid: String
+    var label: String { login + " · " + (server.host ?? "") }
+}
+
+struct Profile: Decodable {
+    let id: String
+    let quota: Quota?
+    struct Quota: Decodable {
+        let used: Int64?
+        let total: Int64?
+    }
+}
+
+struct Entry: Identifiable, Codable, Hashable {
+    let path: String
+    let folder: Bool
+    let size: Int64
+    let mime: String
+    let modified: Date?
+    let favorite: Bool
+    let etag: String
+    var id: String { path }
+    var name: String { path.split(separator: "/").last.map(String.init) ?? "" }
+    var parent: String { String(path.dropLast(name.count + 1)) }
+    var photo: Bool { mime.hasPrefix("image/") }
+    var symbol: String {
+        if folder { return "folder.fill" }
+        if photo { return "photo.fill" }
+        if mime.hasPrefix("video/") { return "film" }
+        if mime.hasPrefix("audio/") { return "music.note" }
+        if mime == "application/pdf" { return "doc.richtext.fill" }
+        return "doc.fill"
+    }
+}
+
+enum Paths {
+    static func validate(_ name: String) throws {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              ![".", ".."].contains(name), !name.contains("/"), !name.contains("\\"),
+              name.rangeOfCharacter(from: .controlCharacters) == nil else { throw CloudError.name }
+    }
+
+    static func server(_ input: String) throws -> URL {
+        var raw = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        while raw.hasSuffix("/") { raw.removeLast() }
+        guard let url = URL(string: raw), url.scheme?.lowercased() == "https",
+              let host = url.host, !host.isEmpty, url.user == nil, url.password == nil,
+              url.query == nil, url.fragment == nil else { throw CloudError.address }
+        for part in url.path.split(separator: "/") { try validate(String(part)) }
+        return url
+    }
+
+    static func sameOrigin(_ a: URL, _ b: URL) -> Bool {
+        a.scheme?.lowercased() == "https" && b.scheme?.lowercased() == "https" &&
+        a.host?.lowercased() == b.host?.lowercased() && (a.port ?? 443) == (b.port ?? 443)
+        && b.user == nil && b.password == nil
+    }
+
+    static func file(_ root: URL, _ path: String) throws -> URL {
+        try path.split(separator: "/").reduce(root) { url, part in
+            try validate(String(part))
+            return url.appendingPathComponent(String(part), isDirectory: false)
+        }
+    }
+
+    static func relative(_ href: String, root: URL) throws -> String {
+        guard let url = URL(string: href, relativeTo: root)?.absoluteURL, sameOrigin(root, url),
+              let encoded = URLComponents(url: url, resolvingAgainstBaseURL: true)?.percentEncodedPath,
+              !encoded.lowercased().contains("%2f"), let decoded = encoded.removingPercentEncoding
+        else { throw CloudError.response }
+        let base = root.path.split(separator: "/")
+        let parts = decoded.split(separator: "/")
+        guard parts.starts(with: base) else { throw CloudError.response }
+        let tail = parts.dropFirst(base.count)
+        for part in tail { try validate(String(part)) }
+        return tail.isEmpty ? "" : "/" + tail.joined(separator: "/")
+    }
+
+    static func form(_ fields: [String: String]) -> Data {
+        let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+        let body = fields.sorted { $0.key < $1.key }.map {
+            $0.key + "=" + ($0.value.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")
+        }.joined(separator: "&")
+        return Data(body.utf8)
+    }
+}
