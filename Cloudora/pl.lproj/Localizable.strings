@@ -89,3 +89,7 @@
 "accent" = "Kolor akcentu";
 "history" = "Historia";
 "needWifi" = "Połącz się z Wi-Fi i ponów transfer.";
+"finishLogin" = "Dokończ logowanie";
+"pollStage" = "Odbiór autoryzacji";
+"profileStage" = "Weryfikacja konta";
+"browserFailed" = "Nie udało się otworzyć przeglądarki.";

@@ -89,3 +89,7 @@
 "accent" = "Accent color";
 "history" = "History";
 "needWifi" = "Connect to Wi-Fi and retry the transfer.";
+"finishLogin" = "Finish sign-in";
+"pollStage" = "Retrieve authorization";
+"profileStage" = "Verify account";
+"browserFailed" = "Could not open browser.";

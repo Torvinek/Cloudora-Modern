@@ -11,24 +11,35 @@ enum Vault {
         kSecAttrAccount as String: "profiles"
     ]
     static func read() throws -> [Account] {
+        try load([Account].self, named: "profiles") ?? []
+    }
+
+    static func load<T: Decodable>(_ type: T.Type, named: String) throws -> T? {
         var query = key
+        query[kSecAttrAccount as String] = named
         query[kSecReturnData as String] = true
         var item: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &item)
-        if status == errSecItemNotFound { return [] }
+        if status == errSecItemNotFound { return nil }
         guard status == errSecSuccess, let data = item as? Data else { throw CloudError.keychain }
-        do { return try JSONDecoder().decode([Account].self, from: data) }
+        do { return try JSONDecoder().decode(type, from: data) }
         catch { throw CloudError.keychain }
     }
 
     static func save(_ accounts: [Account]) throws {
-        if accounts.isEmpty {
+        try store(accounts.isEmpty ? nil : accounts, named: "profiles")
+    }
+
+    static func store<T: Encodable>(_ value: T?, named: String) throws {
+        var key = Self.key
+        key[kSecAttrAccount as String] = named
+        guard let value = value else {
             let code = SecItemDelete(key as CFDictionary)
             guard code == errSecSuccess || code == errSecItemNotFound else { throw CloudError.keychain }
             return
         }
         let fields: [String:Any] = [
-            kSecValueData as String: try JSONEncoder().encode(accounts),
+            kSecValueData as String: try JSONEncoder().encode(value),
             kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         ]
         let status = SecItemUpdate(key as CFDictionary, fields as CFDictionary)

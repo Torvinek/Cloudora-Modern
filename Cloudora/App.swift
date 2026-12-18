@@ -37,7 +37,17 @@ struct CloudoraApp: App {
     }
 }
 
+private struct BrowserSession: Codable {
+    let server: URL
+    let flow: LoginFlow
+    let expiry: Date
+    var granted: LoginFlow.Result?
+}
+
 struct SignIn: View {
+    @Environment(\.scenePhase) private var phase
+    @State private var session: BrowserSession?
+    @State private var hasLeft = false
     @EnvironmentObject var accounts: Accounts
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
@@ -72,9 +82,14 @@ struct SignIn: View {
                 }
                 .textInputAutocapitalization(.never).disableAutocorrection(true)
                 .padding(20).background(Color.panel, in: RoundedRectangle(cornerRadius: 18))
-                .disabled(job != nil)
+                .disabled(job != nil || session != nil)
                 if let problem = problem { Text(problem).font(.callout).foregroundColor(.red) }
-                if job != nil {
+                if session != nil {
+                    if job != nil { ProgressView() }
+                    Text("waiting").multilineTextAlignment(.center)
+                    if job == nil { Button("finishLogin") { resumeLogin() } }
+                    Button("cancel") { cancelLogin() }
+                } else if job != nil {
                     ProgressView()
                     if waiting { Text("waiting").multilineTextAlignment(.center) }
                     Button("cancel") { job?.cancel(); job = nil; waiting = false }
@@ -89,7 +104,57 @@ struct SignIn: View {
                 }
             }.frame(maxWidth: 450).padding(24).padding(.top, 44).frame(maxWidth: .infinity)
         }.background(Color.canvas.ignoresSafeArea())
+        .onAppear {
+            do {
+                if let saved = try Vault.load(BrowserSession.self, named: "pendingLogin") {
+                    session = saved
+                    address = saved.server.absoluteString
+                    resumeLogin()
+                }
+            } catch { problem = message(error) }
+        }
+        .onChange(of: phase) { phase in
+            guard session != nil else { return }
+            if phase != .active { hasLeft = true }
+            else if hasLeft { hasLeft = false; resumeLogin() }
+        }
         .onDisappear { job?.cancel() }
+    }
+
+    private func cancelLogin() {
+        job?.cancel()
+        job = nil
+        do {
+            try Vault.store(nil as BrowserSession?, named: "pendingLogin")
+            session = nil
+            hasLeft = false
+        } catch { problem = message(error) }
+    }
+
+    private func resumeLogin() {
+        guard job == nil, var pending = session else { return }
+        guard pending.expiry > Date() else { cancelLogin(); problem = tr("expired"); return }
+        problem = nil
+        job = Task { @MainActor in
+            defer { if !Task.isCancelled { job = nil } }
+            do {
+                if pending.granted == nil {
+                    pending.granted = try await pending.flow.wait(for: pending.server, until: pending.expiry)
+                    try Task.checkCancellation()
+                    try Vault.store(pending, named: "pendingLogin")
+                    session = pending
+                }
+                guard let result = pending.granted else { throw CloudError.response }
+                try await accounts.connect(server: pending.server, login: result.loginName, password: result.appPassword)
+                try Vault.store(nil as BrowserSession?, named: "pendingLogin")
+                session = nil
+            } catch {
+                if !Task.isCancelled {
+                    let stage = pending.granted == nil ? tr("pollStage") : tr("profileStage")
+                    problem = stage + " · " + message(error)
+                }
+            }
+        }
     }
 
     private func start() {
@@ -103,10 +168,12 @@ struct SignIn: View {
                 } else {
                     let flow = try await LoginFlow.start(url)
                     try Task.checkCancellation()
-                    waiting = true
-                    openURL(flow.login)
-                    let result = try await flow.wait(for: url)
-                    try await accounts.connect(server: Paths.server(result.server), login: result.loginName, password: result.appPassword)
+                    let pending = BrowserSession(server: url, flow: flow, expiry: Date().addingTimeInterval(1200))
+                    try Vault.store(pending, named: "pendingLogin")
+                    session = pending
+                    openURL(flow.login) { accepted in
+                        if !accepted { cancelLogin(); problem = tr("browserFailed") }
+                    }
                 }
             } catch { if !Task.isCancelled { problem = message(error) } }
         }
@@ -145,6 +212,7 @@ struct Home: View {
                         }.frame(maxWidth: .infinity).padding(.vertical, 8).contentShape(Rectangle())
                     }
                     .foregroundColor(tab == model.section ? (accent == "sky" ? .sky : (accent == "mint" ? .mint : .iris)) : .secondary)
+                    .accessibilityIdentifier("tab-" + tab.rawValue)
                     .accessibilityAddTraits(tab == model.section ? .isSelected : [])
                 }
             }.frame(maxWidth: 760).frame(maxWidth: .infinity).background(.regularMaterial)

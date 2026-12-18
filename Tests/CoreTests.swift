@@ -41,6 +41,20 @@ final class CoreTests: XCTestCase {
         XCTAssertThrowsError(try MultiStatus(root: root).read(Data("<html/>".utf8)))
     }
 
+    func testPollRecoversAfterNetworkLossAndPendingGrant() async throws {
+        let flow = LoginFlow(login: root, poll: .init(token: "test", endpoint: root))
+        var attempts = 0
+        let result = try await flow.wait(for: root, pollRequest: { _, fields in
+            XCTAssertEqual(fields["token"], "test")
+            attempts += 1
+            if attempts == 1 { throw URLError(.networkConnectionLost) }
+            if attempts == 2 { throw CloudError.http(404) }
+            return try JSONEncoder().encode(LoginFlow.Result(server: self.root.absoluteString, loginName: "u", appPassword: "test"))
+        }, pause: { _ in })
+        XCTAssertEqual(result.loginName, "u")
+        XCTAssertEqual(attempts, 3)
+    }
+
     func testSearchAndNames() throws {
         XCTAssertTrue(DAV.photos("a&b", limit: 50).contains("/files/a&amp;b"))
         for name in ["..", ".", "  ", "a/b", "a\\b", "\n"] { XCTAssertThrowsError(try Paths.validate(name)) }

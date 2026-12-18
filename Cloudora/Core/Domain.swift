@@ -31,7 +31,7 @@ func message(_ error: Error) -> String {
         case .serverCertificateUntrusted, .serverCertificateHasBadDate,
              .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot, .secureConnectionFailed:
             return tr("tlsError")
-        default: return tr("connectionError")
+        default: return tr("connectionError") + " (\(urlError.errorCode))"
         }
     }
     return (error as? CloudError)?.errorDescription ?? tr("operationError")

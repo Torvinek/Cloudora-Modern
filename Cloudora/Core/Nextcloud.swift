@@ -43,9 +43,9 @@ enum HTTP {
     }
 }
 
-struct LoginFlow: Decodable {
-    struct Poll: Decodable { let token: String; let endpoint: URL }
-    struct Result: Decodable { let server: String; let loginName: String; let appPassword: String }
+struct LoginFlow: Codable {
+    struct Poll: Codable { let token: String; let endpoint: URL }
+    struct Result: Codable { let server: String; let loginName: String; let appPassword: String }
     let login: URL
     let poll: Poll
 
@@ -57,19 +57,28 @@ struct LoginFlow: Decodable {
         return flow
     }
 
-    func wait(for server: URL) async throws -> Result {
-        let deadline = Date().addingTimeInterval(1200)
+    func wait(for server: URL, until deadline: Date = Date().addingTimeInterval(1200),
+              pollRequest: (URL, [String: String]) async throws -> Data = HTTP.loginPost,
+              pause: (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) }) async throws -> Result {
+        var delay: UInt64 = 2
         while Date() < deadline {
-            try await Task.sleep(nanoseconds: 2_500_000_000)
+            try Task.checkCancellation()
             do {
-                let data = try await HTTP.loginPost(poll.endpoint, fields: ["token": poll.token])
+                let data = try await pollRequest(poll.endpoint, ["token": poll.token])
                 let result = try JSONDecoder().decode(Result.self, from: data)
                 guard Paths.sameOrigin(server, try Paths.server(result.server)) else { throw CloudError.address }
                 return result
-            } catch CloudError.http(404) { continue }
+            } catch CloudError.http(404) {
+                delay = 2
+            } catch let error as URLError where [.networkConnectionLost, .notConnectedToInternet, .timedOut,
+                .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed].contains(error.code) {
+                delay = min(delay * 2, 12)
+            }
+            try await pause(delay * 1_000_000_000)
         }
         throw CloudError.timeout
     }
+
 }
 
 private struct OCS<T: Decodable>: Decodable {
