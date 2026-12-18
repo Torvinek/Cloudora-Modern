@@ -1,0 +1,47 @@
+name: Public app repository
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['apps.json', 'repository/index.html', '.github/workflows/pages.yml']
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: cloudora-source
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    steps:
+      - uses: actions/checkout@v6
+      - name: Assemble catalog from the published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$(gh release list --json tagName,isDraft --jq 'map(select(.isDraft == false))[0].tagName')"
+          gh release download "$tag" -p apps.json -D "$RUNNER_TEMP"
+          gh release view "$tag" --json assets > "$RUNNER_TEMP/assets.json"
+          python3 - <<'PY'
+          import json, os, pathlib, urllib.request
+          from urllib.parse import urlsplit
+          base = "https://torvinek.github.io/Cloudora-Modern"
+          tmp = pathlib.Path(os.environ["RUNNER_TEMP"])
+          catalog = json.loads((tmp/"apps.json").read_text())
+          assets = json.loads((tmp/"assets.json").read_text())["assets"]
+          ipa, = [a for a in assets if a["name"].endswith(".ipa")]
+          catalog.update(sourceURL=base+"/apps.json", iconURL=base+"/icon.png")
+          app, = catalog["apps"]
+          app["iconURL"] = base+"/icons/cloudora.png"
+          app.update(downloadURL=ipa["url"], size=ipa["size"])
+          app["versions"][0].update(downloadURL=ipa["url"], size=ipa["size"])
+          for url in app.get("screenshotURLs", []):
+              name = pathlib.Path(urlsplit(url).path).name
+              (pathlib.Path("repository/screenshots")/name).write_bytes(urllib.request.urlopen(url,timeout=20).read())
+          pathlib.Path("repository/apps.json").write_text(json.dumps(catalog,indent=2)+"\n")
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: repository
+      - uses: actions/deploy-pages@v4

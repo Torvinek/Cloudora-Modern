@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f172a"><link rel="icon" href="./icon.png">
+<title>Cloudora Modern · Repozytorium iOS</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f6ff;--fg:#10192d;--surface:#fff;--muted:#4b5970;--line:#cbd2e5;--link:#403dc4}
+@media(prefers-color-scheme:dark){:root{--bg:#0f172a;--fg:#f1f5ff;--surface:#172038;--muted:#c0cbe1;--line:#3a465e;--link:#afbcff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,sans-serif}
+main{width:min(100%,760px);margin:auto;padding:clamp(28px,7vw,72px) 20px}
+header{display:flex;align-items:center;gap:20px;margin-bottom:32px}img{border-radius:23%;width:clamp(68px,13vw,100px);height:auto}
+h1,h2,p{margin:0}h1{font-size:clamp(29px,6vw,48px);letter-spacing:-.05em;line-height:1.06}h2{font-size:22px;letter-spacing:-.03em}
+header p,.meta{color:var(--muted);margin-top:7px}section{border:1px solid var(--line);border-radius:18px;background:var(--surface);padding:clamp(18px,4vw,30px);margin-bottom:16px}
+section>p{margin-top:10px}a{color:var(--link)}.buttons{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:18px}
+button,.primary{font:inherit;font-weight:650;cursor:pointer;border:0;border-radius:12px;padding:10px 16px;color:white;background:#514ec9;text-decoration:none}
+input{display:block;width:100%;margin-top:14px;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;color:var(--fg);background:var(--bg)}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #38bdf8;outline-offset:3px}footer{margin-top:20px}
+</style>
+<main><header><img src="./icon.png" alt="" width="100" height="100"><div><h1>Cloudora Modern</h1><p>Twój Nextcloud na iPhonie i iPadzie.</p></div></header>
+<section><h2>Dodaj repozytorium</h2><p>W Feather otwórz <b>Sources → +</b>. W AltStore Classic wybierz <b>Browse → Sources → +</b>. Wklej adres źródła.</p>
+<input aria-label="Adres repozytorium" id="source" readonly value="https://torvinek.github.io/Cloudora-Modern/apps.json">
+<div class="buttons"><button id="copy" hidden>Kopiuj adres</button><a href="./apps.json">Otwórz apps.json</a><span role="status" id="result"></span></div></section>
+<section><h2>Pobierz aplikację</h2><p class="meta" id="version">iOS 15.0 lub nowszy · iPhone i iPad · ARM64</p><p>Pobierz IPA i podpisz je swoim certyfikatem w instalatorze.</p>
+<div class="buttons"><a class="primary" id="ipa" href="https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.0/Cloudora-Modern-0.1.0.ipa">Pobierz IPA</a><a href="https://github.com/Torvinek/Cloudora-Modern/releases">Wszystkie wydania</a></div></section>
+<footer><a href="https://github.com/Torvinek/Cloudora-Modern">Kod źródłowy na GitHubie</a></footer></main>
+<script>
+const source=document.querySelector('#source'), copy=document.querySelector('#copy');
+source.value=new URL('apps.json',location.href).href;
+copy.hidden=false;
+copy.onclick=async()=>{source.select();try{await navigator.clipboard.writeText(source.value);document.querySelector('#result').textContent='Skopiowano.'}catch{document.querySelector('#result').textContent='Adres zaznaczony. Wybierz Kopiuj.'}};
+fetch(source.value).then(r=>r.json()).then(data=>{const v=data.apps.find(a=>a.bundleIdentifier==='pl.torvin.cloudora').versions[0];if(new URL(v.downloadURL).protocol==='https:'){document.querySelector('#ipa').href=v.downloadURL;document.querySelector('#version').textContent=(v.marketingVersion||v.version)+' · iOS '+v.minOSVersion+'+ · '+(v.size/1048576).toFixed(2)+' MiB'}}).catch(()=>{});
+</script></html>
