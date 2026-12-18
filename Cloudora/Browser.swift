@@ -10,8 +10,26 @@ struct Browser: View {
     @State private var gallery = false
     @State private var target = ""
     var body: some View {
+        content
+        .searchable(text: $model.query, prompt: Text("search"))
+        .toolbar { tools }
+        .fileImporter(isPresented: $picking, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            do { model.importFiles(try result.get(), into: target) }
+            catch { model.error = message(error) }
+        }
+        .sheet(isPresented: $gallery) { Gallery(model: model, folder: target) }
+        .sheet(item: $edit) { item in EditSheet(model: model, edit: item) }
+        .confirmationDialog("deleteConfirm", isPresented: shown($deletion), titleVisibility: .visible, presenting: deletion) { file in
+            Button(role: .destructive) { model.change("DELETE", file.path) } label: { Text(file.name) }
+        }
+        .confirmationDialog("shareConfirm", isPresented: shown($sharing), titleVisibility: .visible, presenting: sharing) { file in
+            Button("createLink") { model.share(file) }
+        }
+    }
+
+    private var content: some View {
         let items = model.visible
-        return ScrollView {
+        return ScrollView(.vertical, showsIndicators: true) {
             VStack(spacing: 14) {
                 if model.section == .files && !model.offline {
                     HStack {
@@ -32,89 +50,85 @@ struct Browser: View {
                     }.padding(.top, 70)
                 }
                 if model.section == .photos {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 102), spacing: 4)], spacing: 4) {
-                        ForEach(items) { file in
-                            Button { model.open(file) } label: {
-                                Color.panel.aspectRatio(1, contentMode: .fit)
-                                    .overlay(Artwork(file: file, api: model.api, local: false))
-                                    .clipped().cornerRadius(7).accessibilityLabel(file.name)
-                            }.contextMenu { actions(file) }
-                        }
-                    }
-                    if model.entries.count >= model.limit {
-                        Button("more") { model.limit += 100; Task { await model.refresh() } }
-                    }
+                    photos(items)
                 } else {
-                    LazyVStack(spacing: 0) {
-                        ForEach(items) { file in
-                            HStack(spacing: 10) {
-                                Button { model.open(file) } label: {
-                                    HStack(spacing: 12) {
-                                        Artwork(file: file, api: model.api, local: model.offline)
-                                            .frame(width: 44, height: 44).clipped().cornerRadius(10)
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text(file.name).lineLimit(1).truncationMode(.middle)
-                                            HStack(spacing: 5) {
-                                                if file.favorite { Image(systemName: "star.fill").foregroundColor(.orange) }
-                                                if model.saved.contains(where: { $0.path == file.path }) {
-                                                    Image(systemName: "arrow.down.circle.fill").foregroundColor(.iris)
-                                                }
-                                                if !file.folder { Text(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file)) }
-                                                if let date = file.modified { Text(date, style: .date) }
-                                            }.font(.caption).foregroundColor(.secondary).lineLimit(1)
-                                        }
-                                        Spacer(minLength: 0)
-                                    }.contentShape(Rectangle())
-                                }.buttonStyle(.plain)
-                                Menu { actions(file) } label: {
-                                    Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
-                                }.accessibilityLabel("actions").disabled(model.changing)
-                            }.padding(.leading, 12).padding(.trailing, 4).padding(.vertical, 9)
-                            Divider().padding(.leading, 68)
-                        }
-                    }.background(Color.panel, in: RoundedRectangle(cornerRadius: 16))
+                    rows(items)
                 }
             }.frame(maxWidth: 960).padding(.horizontal).padding(.bottom, 30).frame(maxWidth: .infinity)
         }
-        .searchable(text: $model.query, prompt: Text("search"))
-        .toolbar {
-            if model.offline || !model.path.isEmpty {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button {
-                        let parent = model.path.split(separator: "/").dropLast().map { "/" + $0 }.joined()
-                        model.navigate(.files, to: parent)
-                    } label: { Label("back", systemImage: "chevron.left") }
-                }
+    }
+
+    @ViewBuilder private func photos(_ items: [Entry]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 102), spacing: 4)], spacing: 4) {
+            ForEach(items) { file in
+                Button { model.open(file) } label: {
+                    Color.panel.aspectRatio(1, contentMode: .fit)
+                        .overlay(Artwork(file: file, api: model.api, local: false))
+                        .clipped().cornerRadius(7).accessibilityLabel(file.name)
+                }.contextMenu { actions(file) }
             }
+        }
+        if model.entries.count >= model.limit {
+            Button("more") { model.limit += 100; Task { await model.refresh() } }
+        }
+    }
+
+    private func rows(_ items: [Entry]) -> some View {
+        LazyVStack(spacing: 0) {
+            ForEach(items) { file in
+                HStack(spacing: 10) {
+                    Button { model.open(file) } label: {
+                        HStack(spacing: 12) {
+                            Artwork(file: file, api: model.api, local: model.offline)
+                                .frame(width: 44, height: 44).clipped().cornerRadius(10)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(file.name).lineLimit(1).truncationMode(.middle)
+                                HStack(spacing: 5) {
+                                    if file.favorite { Image(systemName: "star.fill").foregroundColor(.orange) }
+                                    if model.saved.contains(where: { $0.path == file.path }) {
+                                        Image(systemName: "arrow.down.circle.fill").foregroundColor(.iris)
+                                    }
+                                    if !file.folder { Text(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file)) }
+                                    if let date = file.modified { Text(date, style: .date) }
+                                }.font(.caption).foregroundColor(.secondary).lineLimit(1)
+                            }
+                            Spacer(minLength: 0)
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                    Menu { actions(file) } label: {
+                        Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
+                    }.accessibilityLabel("actions").disabled(model.changing)
+                }.padding(.leading, 12).padding(.trailing, 4).padding(.vertical, 9)
+                Divider().padding(.leading, 68)
+            }
+        }.background(Color.panel, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    @ToolbarContentBuilder private var tools: some ToolbarContent {
+        if model.offline || !model.path.isEmpty {
+            ToolbarItem(placement: .navigationBarLeading) {
+                Button {
+                    let parent = model.path.split(separator: "/").dropLast().map { "/" + $0 }.joined()
+                    model.navigate(.files, to: parent)
+                } label: { Label("back", systemImage: "chevron.left") }
+            }
+        }
+        ToolbarItem(placement: .navigationBarTrailing) {
+            Menu {
+                Picker("sort", selection: $model.order) {
+                    ForEach(Ordering.allCases, id: \.self) { Text(tr($0.rawValue)).tag($0) }
+                }
+                Button("refresh") { Task { await model.refresh() } }
+            } label: { Label("sort", systemImage: "arrow.up.arrow.down.circle") }
+        }
+        if model.section == .files && !model.offline {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Menu {
-                    Picker("sort", selection: $model.order) {
-                        ForEach(Ordering.allCases, id: \.self) { Text(tr($0.rawValue)).tag($0) }
-                    }
-                    Button("refresh") { Task { await model.refresh() } }
-                } label: { Label("sort", systemImage: "arrow.up.arrow.down.circle") }
+                    Button { edit = Edit(action: .newFolder) } label: { Label("newFolder", systemImage: "folder.badge.plus") }
+                    Button { target = model.path; picking = true } label: { Label("upload", systemImage: "doc.badge.plus") }
+                    Button { target = model.path; gallery = true } label: { Label("gallery", systemImage: "photo") }
+                } label: { Label("add", systemImage: "plus.circle.fill") }.disabled(model.changing)
             }
-            if model.section == .files && !model.offline {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Menu {
-                        Button { edit = Edit(action: .newFolder) } label: { Label("newFolder", systemImage: "folder.badge.plus") }
-                        Button { target = model.path; picking = true } label: { Label("upload", systemImage: "doc.badge.plus") }
-                        Button { target = model.path; gallery = true } label: { Label("gallery", systemImage: "photo") }
-                    } label: { Label("add", systemImage: "plus.circle.fill") }.disabled(model.changing)
-                }
-            }
-        }
-        .fileImporter(isPresented: $picking, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
-            do { model.importFiles(try result.get(), into: target) }
-            catch { model.error = message(error) }
-        }
-        .sheet(isPresented: $gallery) { Gallery(model: model, folder: target) }
-        .sheet(item: $edit) { item in EditSheet(model: model, edit: item) }
-        .confirmationDialog("deleteConfirm", isPresented: shown($deletion), titleVisibility: .visible, presenting: deletion) { file in
-            Button(file.name, role: .destructive) { model.change("DELETE", file.path) }
-        }
-        .confirmationDialog("shareConfirm", isPresented: shown($sharing), titleVisibility: .visible, presenting: sharing) { file in
-            Button("createLink") { model.share(file) }
         }
     }
 

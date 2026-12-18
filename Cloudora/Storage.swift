@@ -39,9 +39,9 @@ enum Vault {
     }
 }
 
-struct LocalStore {
+struct LocalStore: Sendable {
     let owner: UUID
-    private let fm = FileManager.default
+    private var fm: FileManager { FileManager.default }
     private var base: URL {
         fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent(owner.uuidString, isDirectory: true)
