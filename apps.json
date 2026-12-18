@@ -1,0 +1,42 @@
+{
+  "name": "Cloudora Modern",
+  "identifier": "pl.torvin.cloudora.source",
+  "subtitle": "Independent Nextcloud client",
+  "apps": [
+    {
+      "name": "Cloudora Modern",
+      "bundleIdentifier": "pl.torvin.cloudora",
+      "developerName": "Torvinek",
+      "subtitle": "Your own Nextcloud on iOS",
+      "localizedDescription": "Browse your files and photos, share links and keep selected files offline.",
+      "iconURL": "https://cloudora.example.org/icons/cloudora.png",
+      "tintColor": "6366F1",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "buildVersion": "5",
+          "date": "2026-12-18T15:04:27Z",
+          "size": 657692,
+          "minOSVersion": "15.0",
+          "downloadURL": "https://cloudora.example.org/apps/Cloudora-Modern-0.1.0.ipa",
+          "localizedDescription": "Cloudora Modern 0.1.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSLocalNetworkUsageDescription": "Connect to your Nextcloud server on the local network."
+        }
+      },
+      "version": "0.1.0",
+      "versionDate": "2026-12-18T15:04:27Z",
+      "versionDescription": "Cloudora Modern 0.1.0",
+      "downloadURL": "https://cloudora.example.org/apps/Cloudora-Modern-0.1.0.ipa",
+      "size": 657692
+    }
+  ],
+  "news": [],
+  "iconURL": "https://cloudora.example.org/icon.png",
+  "tintColor": "6366F1",
+  "sourceURL": "https://cloudora.example.org/apps.json"
+}
