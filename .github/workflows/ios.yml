@@ -109,7 +109,15 @@ jobs:
         with:
           name: Nginx-source
           path: repository
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: repository
-      - uses: actions/deploy-pages@v4
+  deploy-pages:
+    needs: release
+    runs-on: ubuntu-latest
+    environment: github-pages
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/deploy-pages@v5

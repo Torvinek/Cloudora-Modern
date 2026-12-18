@@ -41,7 +41,15 @@ jobs:
               (pathlib.Path("repository/screenshots")/name).write_bytes(urllib.request.urlopen(url,timeout=20).read())
           pathlib.Path("repository/apps.json").write_text(json.dumps(catalog,indent=2)+"\n")
           PY
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: repository
-      - uses: actions/deploy-pages@v4
+  deploy-pages:
+    needs: publish
+    runs-on: ubuntu-latest
+    environment: github-pages
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/deploy-pages@v5
