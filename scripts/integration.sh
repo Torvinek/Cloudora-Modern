@@ -31,8 +31,7 @@ for n in {1..120}; do
   if curl -fsS "$CLOUDORA_TEST_SERVER/status.php" 2>/dev/null | jq -e '.installed == true' >/dev/null; then break; fi
   sleep 2
 done
-# Use a server-generated app password for all authenticated requests.
-export OC_PASS="$NC_TEST_PASSWORD"
-token="$(docker exec -e OC_PASS -u www-data cloudora-test php occ user:add-app-password --password-from-env tester | tail -1 | awk '{print $NF}')"
-echo "::add-mask::$token"
-NC_TEST_PASSWORD="$token" swift test --filter ServerTests
+python3 -m venv "$RUNNER_TEMP/browser"
+source "$RUNNER_TEMP/browser/bin/activate"
+pip -q install selenium
+swift test --filter ServerTests

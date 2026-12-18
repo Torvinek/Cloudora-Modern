@@ -24,7 +24,7 @@ class TestSource(unittest.TestCase):
             app = json.loads(source.read_text())["apps"][0]
             self.assertEqual([x["version"] for x in app["versions"]], ["0.2.0", "0.1.0"])
             self.assertEqual(app["size"], archive.stat().st_size)
-            self.assertEqual(app["downloadURL"], "https://example.org/repository/apps/Cloudora-Modern-0.2.0.ipa")
+            self.assertEqual(app["downloadURL"], "https://example.org/repository/apps/Cloudora-0.2.0.ipa")
             self.assertEqual(app["appPermissions"]["privacy"]["NSLocalNetworkUsageDescription"], "Test")
             with self.assertRaises(ValueError):
                 generate(path, archive, "http://example.org")

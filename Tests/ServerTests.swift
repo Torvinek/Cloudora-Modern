@@ -13,7 +13,16 @@ final class ServerTests: XCTestCase {
             _ = try await HTTP.loginPost(flow.poll.endpoint, fields: ["token": flow.poll.token])
             XCTFail("Pending login should return 404")
         } catch CloudError.http(404) {}
-        let api = Nextcloud(account: Account(server: url, login: "tester", password: password, uid: "tester"))
+        let browser = Process()
+        browser.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        browser.arguments = ["python3", "scripts/approve_test_login.py", flow.login.absoluteString]
+        try browser.run()
+        browser.waitUntilExit()
+        XCTAssertEqual(browser.terminationStatus, 0)
+        guard browser.terminationStatus == 0 else { throw CloudError.permission }
+        let credentials = try await flow.wait(for: url)
+        XCTAssertNotEqual(credentials.appPassword, password)
+        let api = Nextcloud(account: Account(server: url, login: credentials.loginName, password: credentials.appPassword, uid: "tester"))
         let profile = try await api.profile()
         XCTAssertEqual(profile.id, "tester")
         let folder = "/Alpha " + UUID().uuidString

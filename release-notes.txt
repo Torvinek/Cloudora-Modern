@@ -1,0 +1,1 @@
+Pierwsza Alpha do testów na urządzeniu. Lista i siatka, zbiorowe zapisywanie offline, pomiar transferów, historia oraz diagnostyka Nextcloud. IPA ARM64 do własnego podpisu dla iOS 15.0 lub nowszego.

@@ -55,3 +55,61 @@ jobs:
           name: Cloudora-Modern-unsigned
           path: build/*.ipa*
           if-no-files-found: error
+  screenshot:
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - run: bash scripts/screenshot.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: simulator-screen
+          path: repository/screenshots/login.png
+  release:
+    if: github.ref_type == 'tag'
+    needs: [build, integration, screenshot]
+    runs-on: ubuntu-latest
+    concurrency: cloudora-source
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment: github-pages
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: Cloudora-Modern-unsigned
+          path: build
+      - uses: actions/download-artifact@v7
+        with:
+          name: simulator-screen
+          path: repository/screenshots
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          label="${GITHUB_REF_NAME#v}"
+          ipa="Cloudora-$label.ipa"
+          base="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}"
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$ipa"
+          prev=()
+          prior="$(gh release list --json tagName,isDraft --jq 'map(select(.isDraft == false))[0].tagName // empty')"
+          if [[ -n "$prior" && "$prior" != "$GITHUB_REF_NAME" ]]; then
+            gh release download "$prior" -p apps.json -D build
+            prev=(--previous build/apps.json)
+          fi
+          python3 scripts/source.py "build/$ipa" --base "$base" --download "$url" --label "$label" --notes "$(cat release-notes.txt)" "${prev[@]}"
+          state=()
+          if [[ "$label" == *-alpha ]]; then state=(--prerelease --latest=false); fi
+          gh release create "$GITHUB_REF_NAME" "build/$ipa" "build/$ipa.sha256" repository/apps.json \
+            --verify-tag --title "Cloudora Modern $label" --notes-file release-notes.txt "${state[@]}"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Nginx-source
+          path: repository
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: repository
+      - uses: actions/deploy-pages@v4
