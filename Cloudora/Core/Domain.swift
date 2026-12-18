@@ -3,10 +3,11 @@ import Foundation
 func tr(_ key: String) -> String { NSLocalizedString(key, comment: "") }
 
 enum CloudError: Error, LocalizedError {
-    case address, name, response, timeout, keychain, permission, unsupported
+    case wifi, address, name, response, timeout, keychain, permission, unsupported
     case http(Int)
     var errorDescription: String? {
         switch self {
+        case .wifi: return tr("needWifi")
         case .address: return tr("badAddress")
         case .name: return tr("badName")
         case .response: return tr("badResponse")
@@ -42,7 +43,7 @@ struct Account: Codable, Identifiable {
     let login: String
     let password: String
     var uid: String
-    var label: String { login + " · " + (server.host ?? "") }
+    var label: String { login + " · " + String(server.absoluteString.dropFirst("https://".count)) }
 }
 
 struct Profile: Decodable {

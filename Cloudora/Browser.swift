@@ -104,7 +104,7 @@ struct Browser: View {
                                 Text(file.name).lineLimit(1).truncationMode(.middle)
                                 HStack(spacing: 5) {
                                     if file.favorite { Image(systemName: "star.fill").foregroundColor(.orange) }
-                                    if model.saved.contains(where: { $0.path == file.path }) {
+                                    if model.savedPaths.contains(file.path) {
                                         Image(systemName: "arrow.down.circle.fill").foregroundColor(.iris)
                                     }
                                     if !file.folder { Text(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file)) }

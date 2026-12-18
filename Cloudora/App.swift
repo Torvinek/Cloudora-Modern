@@ -24,6 +24,9 @@ struct CloudoraApp: App {
                         .sheet(isPresented: $accounts.adding) { SignIn() }
                 } else { SignIn() }
             }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+                Thumbnails.shared.clear()
+            }
             .environmentObject(accounts)
             .tint(accent == "sky" ? .sky : (accent == "mint" ? .mint : .iris))
             .preferredColorScheme(theme == "system" ? nil : (theme == "dark" ? .dark : .light))
@@ -111,6 +114,7 @@ struct SignIn: View {
 }
 
 struct Home: View {
+    @AppStorage("accent") private var accent = "iris"
     @ObservedObject var model: Workspace
 
     var body: some View {
@@ -140,7 +144,7 @@ struct Home: View {
                             Text(tr(tab.rawValue)).font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.75)
                         }.frame(maxWidth: .infinity).padding(.vertical, 8).contentShape(Rectangle())
                     }
-                    .foregroundColor(tab == model.section ? .iris : .secondary)
+                    .foregroundColor(tab == model.section ? (accent == "sky" ? .sky : (accent == "mint" ? .mint : .iris)) : .secondary)
                     .accessibilityAddTraits(tab == model.section ? .isSelected : [])
                 }
             }.frame(maxWidth: 760).frame(maxWidth: .infinity).background(.regularMaterial)

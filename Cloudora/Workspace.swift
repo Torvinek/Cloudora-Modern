@@ -1,4 +1,5 @@
 import SwiftUI
+import Network
 
 @MainActor
 final class Accounts: ObservableObject {
@@ -100,10 +101,11 @@ final class Workspace: ObservableObject {
     @Published var section = SectionID.files
     @Published var path = ""
     @Published var offline = false
-    @Published var entries = [Entry]()
-    @Published var saved = [Entry]()
-    @Published var query = ""
-    @Published var order = Ordering.byName
+    @Published var entries = [Entry]() { didSet { rebuildVisible() } }
+    @Published var saved = [Entry]() { didSet { savedPaths = Set(saved.map(\.path)) } }
+    private(set) var savedPaths = Set<String>()
+    @Published var query = "" { didSet { rebuildVisible() } }
+    @Published var order = Ordering.byName { didSet { rebuildVisible() } }
     @Published var limit = 100
     @Published var loading = false
     @Published var error: String?
@@ -115,6 +117,9 @@ final class Workspace: ObservableObject {
     @Published var presentation: Presentation?
     @Published var preparing = 0
     @Published var changing = false
+    private let network = NWPathMonitor()
+    private var loadedOffline = false
+    private var navigation: Task<Void, Never>?
     private var generation = UUID()
     private var worker: Task<Void, Never>?
     private var activeID: UUID?
@@ -122,9 +127,12 @@ final class Workspace: ObservableObject {
     init(_ account: Account) {
         api = Nextcloud(account: account)
         store = LocalStore(owner: account.id)
+        network.start(queue: DispatchQueue(label: "pl.torvin.cloudora.connectivity"))
         store.cleanTemp()
         history = store.history()
     }
+
+    deinit { network.cancel() }
 
     func diagnose() async {
         checking = true
@@ -139,9 +147,10 @@ final class Workspace: ObservableObject {
     }
 
     var busy: Bool { changing || preparing > 0 || transfers.contains(where: \.pending) }
-    var visible: [Entry] {
+    @Published private(set) var visible = [Entry]()
+    private func rebuildVisible() {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return entries.filter { q.isEmpty || $0.name.localizedCaseInsensitiveContains(q) }.sorted { a, b in
+        visible = entries.filter { q.isEmpty || $0.name.localizedCaseInsensitiveContains(q) }.sorted { a, b in
             if a.folder != b.folder { return a.folder }
             if order == .bySize && a.size != b.size { return a.size > b.size }
             if order == .byDate && a.modified != b.modified { return (a.modified ?? .distantPast) > (b.modified ?? .distantPast) }
@@ -162,7 +171,8 @@ final class Workspace: ObservableObject {
         entries = []
         order = tab == .photos ? .byDate : .byName
         limit = 100
-        Task { await refresh() }
+        navigation?.cancel()
+        navigation = Task { await refresh() }
     }
 
     func refresh() async {
@@ -170,10 +180,13 @@ final class Workspace: ObservableObject {
         generation = ticket
         loading = true
         defer { if generation == ticket { loading = false } }
-        let disk = store
-        let local = await Task.detached(priority: .utility) { disk.saved() }.value
-        guard generation == ticket else { return }
-        saved = local
+        if !loadedOffline {
+            let disk = store
+            let local = await Task.detached(priority: .utility) { disk.saved() }.value
+            guard generation == ticket, !Task.isCancelled else { return }
+            saved = local
+            loadedOffline = true
+        }
         if offline { entries = saved; return }
         do {
             let listing: Nextcloud.Listing
@@ -219,7 +232,7 @@ final class Workspace: ObservableObject {
     }
 
     func removeSaved(_ item: Entry) {
-        do { try store.remove(item); Task { await refresh() } }
+        do { try store.remove(item); loadedOffline = false; Task { await refresh() } }
         catch { self.error = message(error) }
     }
 
@@ -267,10 +280,12 @@ final class Workspace: ObservableObject {
                 }
                 switch next.kind {
                 case .upload(let src):
-                    try await api.upload(src, to: next.path, wifiOnly: UserDefaults.standard.bool(forKey: "wifiOnly"), meter: meter)
+                    let wifiOnly = UserDefaults.standard.bool(forKey: "wifiOnly")
+                    if wifiOnly && !network.currentPath.usesInterfaceType(.wifi) { throw CloudError.wifi }
+                    try await api.upload(src, to: next.path, wifiOnly: wifiOnly, meter: meter)
                     try? FileManager.default.removeItem(at: src)
                     update(next.id, .done)
-                    await refresh()
+                    if !transfers.contains(where: { $0.isUpload && $0.pending }) { await refresh() }
                 case .keep(let file), .preview(let file), .download(let file):
                     let url = try store.stage(file.name)
                     try await api.download(file.path, to: url, meter: meter)
@@ -323,5 +338,6 @@ final class Workspace: ObservableObject {
             if let url = job.result { try? FileManager.default.removeItem(at: url) }
         }
         transfers.removeAll { !$0.pending }
+        do { try store.record([]); history.removeAll() } catch { self.error = message(error) }
     }
 }

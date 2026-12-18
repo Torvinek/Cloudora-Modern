@@ -15,25 +15,26 @@ Niezależny klient Nextcloud dla iPhone’a i iPada. SwiftUI, MVVM, URLSession, 
 - Transfery działają kolejno w aktywnej aplikacji. Można je anulować i ponawiać. Przerwanie procesu usuwa kolejkę. Przy dużych plikach potrzebne jest wolne miejsce na urządzeniu. Kopie offline są migawkami i pozostają po usunięciu oryginału z serwera.
 - Aplikacja nie instaluje rozszerzenia File Provider ani usługi synchronizacji w tle. Nie wymaga grup aplikacji, push ani dodatkowych uprawnień podpisu.
 
-## Rozwój i IPA
+## Cloudora 0.1.0-alpha
 
-Na Windowsie otwórz katalog projektu w edytorze. Xcode 16 lub nowszy automatycznie rozpoznaje źródła w grupie Cloudora. Testy warstwy sieciowej są osobnym celem Swift Package Manager. Na Macu użyj `swift test`, a do uruchomienia interfejsu otwórz `Cloudora.xcodeproj` i wybierz schemat Cloudora. Do instalacji bezpośrednio z Xcode wybierz własny zespół podpisujący.
+Pobierz [niepodpisane IPA](https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.0-alpha/Cloudora-0.1.0-alpha.ipa) i plik SHA-256 z tego samego wydania. Na Windowsie porównaj wynik polecenia `Get-FileHash .\Cloudora-0.1.0-alpha.ipa` z sumą z wydania. Ten sam pakiet ARM64 dla urządzeń przyjmują narzędzia podpisujące IPA. Przy podpisie zachowaj identyfikator pl.torvin.cloudora, jeśli pozwala na to Twój profil. Certyfikat i profil obsługuje lokalny instalator.
 
-Workflow **Cloudora iOS** uruchamia się po pushu na main, pull requeście, ręcznie i dla tagów v*. Wykonuje testy, buduje wersję Release dla urządzeń i publikuje artefakt **Cloudora-Modern-unsigned**. Rozpakuj ZIP, sprawdź sumę SHA-256 i podpisz IPA samodzielnie. Repozytorium i CI nie potrzebują certyfikatu ani profilu. Sukces CI nie potwierdza działania na urządzeniu ani zgodności z konkretną wersją AltStore.
+**Feather.** W Library zaimportuj pobrany IPA z aplikacji Pliki. Wybierz Cloudorę, użyj Sign z certyfikatem i profilem obejmującym urządzenie, następnie wybierz Install przy podpisanej aplikacji. Jeśli iOS poprosi o tryb deweloperski, włącz go w ustawieniach urządzenia. Jailbreak nie jest wymagany.
 
-## Wydania i źródło AltStore Classic
+**Repozytorium.** Skopiuj adres [apps.json](https://torvinek.github.io/Cloudora-Modern/apps.json). W Feather wejdź w Sources i dodaj adres przyciskiem +. W AltStore Classic otwórz Browse → Sources → + i wklej ten sam adres. W obu instalatorach wybierz Cloudora Modern. Pakiet można też samodzielnie importować do SideStore, Sideloadly i ESign.
 
-Po weryfikacji wydania oznacz commit tagiem w formacie `vX.Y.Z`. Workflow pobiera wersję z tagu, numer kompilacji z GitHub Actions i tworzy GitHub Release z IPA, SHA-256, ikonami oraz apps.json. Metadane poprzednich wydań pochodzą z ostatniego Release. Przed pierwszym wydaniem lista aplikacji jest pusta.
+**Nowe funkcje.** W menu sortowania przełącz listę i siatkę lub włącz zaznaczanie plików do zapisu offline. Przytrzymaj element, aby otworzyć akcje. W ustawieniach znajdziesz akcent, tryb Wi-Fi dla wysyłania i diagnostykę OCS/WebDAV. Historia obejmuje ostatnie 100 wyników dla danego konta. Tempo i ETA wymagają odpowiednio długiego transferu oraz znanego rozmiaru. Po utracie sieci możesz ponowić plik od początku.
 
-Domyślny adres po publikacji publicznego wydania to `https://github.com/Torvinek/Cloudora-Modern/releases/latest/download/apps.json`. Prywatne repozytorium wymaga oddzielnego publicznego hostingu dla użytkowników AltStore. Ustaw zmienną Actions `ALTSTORE_BASE_URL` na publiczny adres HTTPS własnego źródła przed tagowaniem. Rozpakuj artefakt **AltStore-repository** do `/srv/cloudora/repository` bez usuwania poprzednich IPA. Dopasuj domenę i certyfikat w `deploy/cloudora.conf`, sprawdź `nginx -t` i przeładuj Nginx. Przy zmianie hostingu sprawdź też adresy starszych wersji.
+## Budowanie i publikacja
 
-Lokalne generowanie po pobraniu prawdziwego IPA wymaga Pythona 3.10+.
+Otwórz istniejący Cloudora.xcodeproj w Xcode 16 lub skorzystaj z workflow Cloudora iOS. W Actions pobierz artefakt Cloudora-Modern-unsigned i rozpakuj ZIP. Tag v0.1.0-alpha publikuje prerelease po przejściu testów i walidacji binarium. Numer marketingowy w Info.plist ma format Apple 0.1.0. Numer kompilacji odróżnia kolejne paczki. Tag oraz nazwa IPA opisują kanał alpha.
+
+GitHub Pages podaje wspólny katalog AltStore i Feather, a pliki IPA pobierane są z GitHub Releases. Do Nginx rozpakuj artefakt Nginx-source, zachowaj poprzednie pliki apps/ i wygeneruj adresy dla własnego hosta:
 
 ```sh
-python scripts/test_source.py
-python scripts/source.py Cloudora-Modern.ipa --base https://cloudora.example.org
+python3 scripts/source.py Cloudora-0.1.0-alpha.ipa --label 0.1.0-alpha --base https://cloudora.example.org --notes "Pierwsza Alpha"
 ```
 
-[Login Flow v2](https://docs.nextcloud.com/server/latest/developer_manual/client_apis/LoginFlow/index.html) · [WebDAV](https://docs.nextcloud.com/server/latest/developer_manual/client_apis/WebDAV/basic.html) · [OCS](https://docs.nextcloud.com/server/latest/developer_manual/client_apis/OCS/ocs-share-api.html) · [Format AltStore](https://faq.altstore.io/developers/make-a-source)
+Dopasuj domenę i certyfikaty w deploy/cloudora.conf. Pliki kluczy podpisujących aplikacje pozostają na urządzeniu użytkownika.
 
-Projekt nie jest oficjalną aplikacją Nextcloud. Licencja MIT.
+[Format AltStore](https://faq.altstore.io/developers/make-a-source) · [Feather](https://github.com/claration/feather) · [Login Flow v2](https://docs.nextcloud.com/server/latest/developer_manual/client_apis/LoginFlow/index.html). Projekt niezależny, licencja MIT.

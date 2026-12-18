@@ -152,8 +152,10 @@ struct Nextcloud {
         }
         r.setValue("application/xml; charset=utf-8", forHTTPHeaderField: "Content-Type")
         r.httpBody = Data(xml.utf8)
-        let (data, response) = try await HTTP.session.data(for: r)
+        let (tmp, response) = try await HTTP.session.download(for: r)
+        defer { try? FileManager.default.removeItem(at: tmp) }
         try HTTP.check(response)
+        let data = try Data(contentsOf: tmp, options: .mappedIfSafe)
         return try MultiStatus(root: root).read(data).filter { $0.path != skip }
     }
 

@@ -88,3 +88,4 @@
 "diagnose" = "Test server connection";
 "accent" = "Accent color";
 "history" = "History";
+"needWifi" = "Connect to Wi-Fi and retry the transfer.";
