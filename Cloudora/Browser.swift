@@ -105,10 +105,10 @@ struct Browser: View {
     }
 
     @ToolbarContentBuilder private var tools: some ToolbarContent {
-        if model.offline || !model.path.isEmpty {
-            ToolbarItem(placement: .navigationBarLeading) {
+        ToolbarItem(placement: .navigationBarLeading) {
+            if model.offline || !model.path.isEmpty {
                 Button {
-                    let parent = model.path.split(separator: "/").dropLast().map { "/" + $0 }.joined()
+                    let parent = model.path.split(separator: "/").dropLast().map { "/" + String($0) }.joined()
                     model.navigate(.files, to: parent)
                 } label: { Label("back", systemImage: "chevron.left") }
             }
@@ -121,8 +121,8 @@ struct Browser: View {
                 Button("refresh") { Task { await model.refresh() } }
             } label: { Label("sort", systemImage: "arrow.up.arrow.down.circle") }
         }
-        if model.section == .files && !model.offline {
-            ToolbarItem(placement: .navigationBarTrailing) {
+        ToolbarItem(placement: .navigationBarTrailing) {
+            if model.section == .files && !model.offline {
                 Menu {
                     Button { edit = Edit(action: .newFolder) } label: { Label("newFolder", systemImage: "folder.badge.plus") }
                     Button { target = model.path; picking = true } label: { Label("upload", systemImage: "doc.badge.plus") }
