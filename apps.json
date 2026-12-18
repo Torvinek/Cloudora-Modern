@@ -9,7 +9,7 @@
       "developerName": "Torvinek",
       "subtitle": "Your own Nextcloud on iOS",
       "localizedDescription": "Browse your files and photos, share links and keep selected files offline.",
-      "iconURL": "https://cloudora.example.org/icons/cloudora.png",
+      "iconURL": "https://github.com/Torvinek/Cloudora-Modern/raw/refs/heads/main/icons/cloudora.png",
       "tintColor": "6366F1",
       "versions": [
         {
@@ -18,7 +18,7 @@
           "date": "2026-12-18T15:04:27Z",
           "size": 657692,
           "minOSVersion": "15.0",
-          "downloadURL": "https://cloudora.example.org/apps/Cloudora-Modern-0.1.0.ipa",
+          "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/raw/refs/heads/main/apps/Cloudora-Modern-0.1.0.ipa",
           "localizedDescription": "Cloudora Modern 0.1.0"
         }
       ],
@@ -31,12 +31,12 @@
       "version": "0.1.0",
       "versionDate": "2026-12-18T15:04:27Z",
       "versionDescription": "Cloudora Modern 0.1.0",
-      "downloadURL": "https://cloudora.example.org/apps/Cloudora-Modern-0.1.0.ipa",
+      "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/raw/refs/heads/main/apps/Cloudora-Modern-0.1.0.ipa",
       "size": 657692
     }
   ],
   "news": [],
-  "iconURL": "https://cloudora.example.org/icon.png",
+  "iconURL": "https://github.com/Torvinek/Cloudora-Modern/raw/refs/heads/main/icons/cloudora.png",
   "tintColor": "6366F1",
-  "sourceURL": "https://cloudora.example.org/apps.json"
+  "sourceURL": "https://github.com/Torvinek/Cloudora-Modern/raw/refs/heads/main/apps.json"
 }
