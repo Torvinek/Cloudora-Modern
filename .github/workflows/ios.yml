@@ -1,0 +1,47 @@
+name: Cloudora iOS
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift core tests
+        run: swift test
+      - name: Build unsigned ARM64 application
+        run: |
+          set -euo pipefail
+          version=0.1.0
+          if [[ "$GITHUB_REF_TYPE" = tag ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          fi
+          xcodebuild -project Cloudora.xcodeproj -scheme Cloudora -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build/Derived \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ARCHS=arm64 \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" MARKETING_VERSION="$version" build
+          mkdir -p build/Payload
+          ditto build/Derived/Build/Products/Release-iphoneos/Cloudora.app build/Payload/Cloudora.app
+          cd build
+          app=Payload/Cloudora.app
+          lipo -verify_arch arm64 "$app/Cloudora"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = pl.torvin.cloudora
+          test "$(plutil -extract MinimumOSVersion raw "$app/Info.plist")" = 15.0
+          test -f "$app/pl.lproj/Localizable.strings"
+          test -f "$app/en.lproj/Localizable.strings"
+          test ! -f "$app/embedded.mobileprovision"
+          /usr/bin/zip -qry Cloudora-Modern.ipa Payload
+          unzip -tq Cloudora-Modern.ipa
+          shasum -a 256 Cloudora-Modern.ipa > Cloudora-Modern.ipa.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cloudora-Modern-unsigned
+          path: build/Cloudora-Modern.ipa*
+          if-no-files-found: error

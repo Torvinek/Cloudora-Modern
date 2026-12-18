@@ -1,0 +1,231 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct Browser: View {
+    @ObservedObject var model: Workspace
+    @State private var edit: Edit?
+    @State private var deletion: Entry?
+    @State private var sharing: Entry?
+    @State private var picking = false
+    @State private var gallery = false
+    @State private var target = ""
+    var body: some View {
+        let items = model.visible
+        return ScrollView {
+            VStack(spacing: 14) {
+                if model.section == .files && !model.offline {
+                    HStack {
+                        Button { model.navigate(.files, local: true) } label: {
+                            Label("offline", systemImage: "arrow.down.circle.fill")
+                            Spacer()
+                            Text("\(model.saved.count)").foregroundColor(.secondary)
+                            Image(systemName: "chevron.right").font(.caption)
+                        }
+                    }.font(.subheadline.weight(.medium)).padding().background(Color.panel, in: RoundedRectangle(cornerRadius: 16))
+                }
+                if model.loading || model.preparing > 0 || model.changing { ProgressView() }
+                if items.isEmpty && !model.loading {
+                    VStack(spacing: 16) {
+                        Image(systemName: model.query.isEmpty ? "tray" : "magnifyingglass").font(.largeTitle).foregroundColor(.iris)
+                        Text(model.query.isEmpty ? tr("empty") : tr("noResults")).foregroundColor(.secondary)
+                        Button("refresh") { Task { await model.refresh() } }
+                    }.padding(.top, 70)
+                }
+                if model.section == .photos {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 102), spacing: 4)], spacing: 4) {
+                        ForEach(items) { file in
+                            Button { model.open(file) } label: {
+                                Color.panel.aspectRatio(1, contentMode: .fit)
+                                    .overlay(Artwork(file: file, api: model.api, local: false))
+                                    .clipped().cornerRadius(7).accessibilityLabel(file.name)
+                            }.contextMenu { actions(file) }
+                        }
+                    }
+                    if model.entries.count >= model.limit {
+                        Button("more") { model.limit += 100; Task { await model.refresh() } }
+                    }
+                } else {
+                    LazyVStack(spacing: 0) {
+                        ForEach(items) { file in
+                            HStack(spacing: 10) {
+                                Button { model.open(file) } label: {
+                                    HStack(spacing: 12) {
+                                        Artwork(file: file, api: model.api, local: model.offline)
+                                            .frame(width: 44, height: 44).clipped().cornerRadius(10)
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(file.name).lineLimit(1).truncationMode(.middle)
+                                            HStack(spacing: 5) {
+                                                if file.favorite { Image(systemName: "star.fill").foregroundColor(.orange) }
+                                                if model.saved.contains(where: { $0.path == file.path }) {
+                                                    Image(systemName: "arrow.down.circle.fill").foregroundColor(.iris)
+                                                }
+                                                if !file.folder { Text(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file)) }
+                                                if let date = file.modified { Text(date, style: .date) }
+                                            }.font(.caption).foregroundColor(.secondary).lineLimit(1)
+                                        }
+                                        Spacer(minLength: 0)
+                                    }.contentShape(Rectangle())
+                                }.buttonStyle(.plain)
+                                Menu { actions(file) } label: {
+                                    Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
+                                }.accessibilityLabel("actions").disabled(model.changing)
+                            }.padding(.leading, 12).padding(.trailing, 4).padding(.vertical, 9)
+                            Divider().padding(.leading, 68)
+                        }
+                    }.background(Color.panel, in: RoundedRectangle(cornerRadius: 16))
+                }
+            }.frame(maxWidth: 960).padding(.horizontal).padding(.bottom, 30).frame(maxWidth: .infinity)
+        }
+        .searchable(text: $model.query, prompt: Text("search"))
+        .toolbar {
+            if model.offline || !model.path.isEmpty {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button {
+                        let parent = model.path.split(separator: "/").dropLast().map { "/" + $0 }.joined()
+                        model.navigate(.files, to: parent)
+                    } label: { Label("back", systemImage: "chevron.left") }
+                }
+            }
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Menu {
+                    Picker("sort", selection: $model.order) {
+                        ForEach(Ordering.allCases, id: \.self) { Text(tr($0.rawValue)).tag($0) }
+                    }
+                    Button("refresh") { Task { await model.refresh() } }
+                } label: { Label("sort", systemImage: "arrow.up.arrow.down.circle") }
+            }
+            if model.section == .files && !model.offline {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Menu {
+                        Button { edit = Edit(action: .newFolder) } label: { Label("newFolder", systemImage: "folder.badge.plus") }
+                        Button { target = model.path; picking = true } label: { Label("upload", systemImage: "doc.badge.plus") }
+                        Button { target = model.path; gallery = true } label: { Label("gallery", systemImage: "photo") }
+                    } label: { Label("add", systemImage: "plus.circle.fill") }.disabled(model.changing)
+                }
+            }
+        }
+        .fileImporter(isPresented: $picking, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            do { model.importFiles(try result.get(), into: target) }
+            catch { model.error = message(error) }
+        }
+        .sheet(isPresented: $gallery) { Gallery(model: model, folder: target) }
+        .sheet(item: $edit) { item in EditSheet(model: model, edit: item) }
+        .confirmationDialog("deleteConfirm", isPresented: shown($deletion), titleVisibility: .visible, presenting: deletion) { file in
+            Button(file.name, role: .destructive) { model.change("DELETE", file.path) }
+        }
+        .confirmationDialog("shareConfirm", isPresented: shown($sharing), titleVisibility: .visible, presenting: sharing) { file in
+            Button("createLink") { model.share(file) }
+        }
+    }
+
+    private func shown(_ item: Binding<Entry?>) -> Binding<Bool> {
+        Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } })
+    }
+
+    @ViewBuilder private func actions(_ file: Entry) -> some View {
+        if model.offline {
+            Button("export") { model.presentation = Presentation(content: .export(model.store.file(file))) }
+            Button("forget", role: .destructive) { model.removeSaved(file) }
+        } else {
+            Button(file.favorite ? tr("unstar") : tr("star")) {
+                model.change("PROPPATCH", file.path, star: !file.favorite)
+            }
+            if !file.folder {
+                Button("download") { model.enqueue(.download(file), file.path) }
+                Button("keep") { model.enqueue(.keep(file), file.path) }
+            }
+            Button("share") { sharing = file }
+            Button("rename") { edit = Edit(action: .rename, file: file) }
+            Button("copy") { edit = Edit(action: .copy, file: file) }
+            Button("move") { edit = Edit(action: .move, file: file) }
+            Button("delete", role: .destructive) { deletion = file }
+        }
+    }
+}
+
+struct Artwork: View {
+    let file: Entry
+    let api: Nextcloud
+    let local: Bool
+    @State private var image: UIImage?
+    var body: some View {
+        ZStack {
+            if let image = image {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                Color.iris.opacity(0.08)
+                Image(systemName: file.symbol).font(.title2)
+                    .foregroundStyle(LinearGradient(colors: [.sky, .iris], startPoint: .top, endPoint: .bottom))
+            }
+        }
+        .task(id: file.etag + file.path) {
+            image = nil
+            if !local && file.photo { image = try? await Thumbnails.shared.image(file, api: api) }
+        }
+    }
+}
+
+struct Edit: Identifiable {
+    enum Action: String { case newFolder, rename, copy, move }
+    let id = UUID()
+    let action: Action
+    var file: Entry?
+}
+
+struct EditSheet: View {
+    @ObservedObject var model: Workspace
+    let edit: Edit
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var folder = ""
+    @State private var folders = [Entry]()
+    @State private var problem: String?
+    @State private var ready = false
+    private var choosing: Bool { edit.action == .copy || edit.action == .move }
+    var body: some View {
+        NavigationView {
+            Form {
+                TextField("name", text: $name).disableAutocorrection(true).textInputAutocapitalization(.never)
+                if choosing {
+                    Section(header: Text(folder.isEmpty ? "/" : folder)) {
+                        if !folder.isEmpty {
+                            Button("back") { folder = folder.split(separator: "/").dropLast().map { "/" + $0 }.joined() }
+                        }
+                        ForEach(folders) { dir in
+                            Button { folder = dir.path } label: { Label(dir.name, systemImage: "folder") }
+                        }
+                    }
+                }
+                if let problem = problem { Text(problem).foregroundColor(.red) }
+            }
+            .navigationTitle(tr(edit.action.rawValue))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("save") {
+                        do {
+                            try Paths.validate(name)
+                            if let file = edit.file {
+                                let dest = (choosing ? folder : file.parent) + "/" + name
+                                guard dest != file.path else { throw CloudError.name }
+                                model.change(edit.action == .copy ? "COPY" : "MOVE", file.path, destination: dest)
+                            } else { model.change("MKCOL", model.path + "/" + name) }
+                            dismiss()
+                        } catch { problem = message(error) }
+                    }.disabled(name.isEmpty || (choosing && !ready))
+                }
+            }
+            .onAppear { name = edit.file?.name ?? "" }
+            .task(id: folder) {
+                guard choosing else { return }
+                ready = false; problem = nil; folders = []
+                do {
+                    let all = try await model.api.list(.folder(folder))
+                    try Task.checkCancellation()
+                    folders = all.filter { $0.folder && $0.path != edit.file?.path }
+                    ready = true
+                } catch { if !Task.isCancelled { problem = message(error) } }
+            }
+        }.navigationViewStyle(.stack)
+    }
+}

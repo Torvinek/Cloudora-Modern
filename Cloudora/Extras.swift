@@ -1,0 +1,168 @@
+import SwiftUI
+import QuickLook
+import PhotosUI
+import UniformTypeIdentifiers
+
+struct Preferences: View {
+    @ObservedObject var model: Workspace
+    @EnvironmentObject var accounts: Accounts
+    @AppStorage("appearance") private var theme = "system"
+    @State private var confirm = false
+    var body: some View {
+        Form {
+            Section(header: Text("storage")) {
+                Text(model.api.account.server.absoluteString).font(.footnote).foregroundColor(.secondary)
+                if let quota = model.quota, let used = quota.used {
+                    Text(ByteCountFormatter.string(fromByteCount: used, countStyle: .file)).font(.title2.bold())
+                    if let total = quota.total, total > 0 {
+                        ProgressView(value: min(1, max(0, Double(used) / Double(total))))
+                        Text(tr("total") + " " + ByteCountFormatter.string(fromByteCount: total, countStyle: .file))
+                    } else { Text("unlimited") }
+                } else if model.loading { ProgressView() }
+                Button("refresh") { Task { await model.refresh() } }
+            }
+            Section(header: Text("accounts")) {
+                ForEach(accounts.profiles) { account in
+                    Button { accounts.switchTo(account) } label: {
+                        HStack {
+                            Text(account.label).lineLimit(2)
+                            Spacer()
+                            if account.id == model.api.account.id { Image(systemName: "checkmark") }
+                        }
+                    }
+                }
+                Button("addAccount") { accounts.adding = true }
+                Button("logout", role: .destructive) { confirm = true }
+            }.disabled(model.busy)
+            if model.busy { Text("busy") }
+            Picker("theme", selection: $theme) {
+                Text("system").tag("system")
+                Text("light").tag("light")
+                Text("dark").tag("dark")
+            }
+            Section {
+                Button("purge") { Thumbnails.shared.clear() }
+                Text("privacy").font(.footnote).foregroundColor(.secondary)
+            }
+        }
+        .confirmationDialog("logoutConfirm", isPresented: $confirm, titleVisibility: .visible) {
+            Button("logout", role: .destructive) { accounts.logout() }
+        }
+    }
+}
+
+struct Transfers: View {
+    @ObservedObject var model: Workspace
+    var body: some View {
+        List {
+            if model.transfers.isEmpty { Text("noTransfers").foregroundColor(.secondary) }
+            ForEach(model.transfers) { job in
+                HStack {
+                    Image(systemName: job.isUpload ? "arrow.up.circle.fill" : "arrow.down.circle.fill")
+                        .foregroundColor(.iris).font(.title2)
+                    VStack(alignment: .leading) {
+                        Text(job.path).lineLimit(2).truncationMode(.middle)
+                        Group {
+                            switch job.status {
+                            case .running: ProgressView()
+                            case .queued: Text("queued")
+                            case .done: Text("done")
+                            case .cancelled: Text("cancelled")
+                            case .failed(let reason): Text(reason).foregroundColor(.red)
+                            }
+                        }.font(.caption).foregroundColor(.secondary)
+                    }
+                    Spacer()
+                    if job.pending {
+                        Button("cancel") { model.cancel(job) }
+                    } else if job.status != .done {
+                        Button("retry") { model.retry(job) }
+                    } else if let url = job.result {
+                        Button("export") { model.presentation = Presentation(content: .export(url)) }
+                    }
+                }.buttonStyle(.borderless)
+            }
+        }.toolbar { Button("clear") { model.clearFinished() } }
+    }
+}
+
+struct ShareSheet: UIViewControllerRepresentable {
+    let url: URL
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    }
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+struct PreviewFile: UIViewControllerRepresentable {
+    let url: URL
+    @Environment(\.dismiss) private var dismiss
+    final class Source: NSObject, QLPreviewControllerDataSource {
+        let url: NSURL
+        let close: () -> Void
+        init(_ file: URL, close: @escaping () -> Void) { url = file as NSURL; self.close = close }
+        func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
+        func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem { url }
+        @objc func finish() { close() }
+    }
+    func makeCoordinator() -> Source { Source(url) { dismiss() } }
+    func makeUIViewController(context: Context) -> UINavigationController {
+        let preview = QLPreviewController()
+        preview.dataSource = context.coordinator
+        preview.navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .done,
+            target: context.coordinator, action: #selector(Source.finish))
+        return UINavigationController(rootViewController: preview)
+    }
+    func updateUIViewController(_ controller: UINavigationController, context: Context) {}
+}
+
+struct Gallery: UIViewControllerRepresentable {
+    @ObservedObject var model: Workspace
+    let folder: String
+
+    @MainActor final class Coordinator: NSObject, PHPickerViewControllerDelegate {
+        let model: Workspace
+        let folder: String
+        init(_ model: Workspace, folder: String) { self.model = model; self.folder = folder }
+        func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+            picker.dismiss(animated: true)
+            let store = model.store
+            for result in results {
+                let provider = result.itemProvider
+                guard let type = provider.registeredTypeIdentifiers.first(where: { UTType($0)?.conforms(to: .image) == true }) else {
+                    model.error = tr("unsupported")
+                    continue
+                }
+                let suggestion = provider.suggestedName
+                model.preparing += 1
+                provider.loadFileRepresentation(forTypeIdentifier: type) { [self] url, _ in
+                    do {
+                        guard let url = url else { throw CloudError.unsupported }
+                        var name = suggestion ?? UUID().uuidString
+                        if (name as NSString).pathExtension.isEmpty && !url.pathExtension.isEmpty { name += "." + url.pathExtension }
+                        let staged = try store.stage(name)
+                        try FileManager.default.copyItem(at: url, to: staged)
+                        Task { @MainActor in
+                            model.enqueue(.upload(staged), folder + "/" + staged.lastPathComponent)
+                            model.preparing -= 1
+                        }
+                    } catch {
+                        Task { @MainActor in model.error = message(error); model.preparing -= 1 }
+                    }
+                }
+            }
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(model, folder: folder) }
+    func makeUIViewController(context: Context) -> PHPickerViewController {
+        var config = PHPickerConfiguration()
+        config.selectionLimit = 12
+        config.filter = .images
+        config.preferredAssetRepresentationMode = .current
+        let picker = PHPickerViewController(configuration: config)
+        picker.delegate = context.coordinator
+        return picker
+    }
+    func updateUIViewController(_ controller: PHPickerViewController, context: Context) {}
+}

@@ -1,0 +1,158 @@
+import SwiftUI
+
+extension Color {
+    static let iris = Color(red: 99/255, green: 102/255, blue: 241/255)
+    static let sky = Color(red: 56/255, green: 189/255, blue: 248/255)
+    static let canvas = Color(UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(red: 15/255, green: 23/255, blue: 42/255, alpha: 1) : .systemGroupedBackground
+    })
+    static let panel = Color(UIColor.secondarySystemGroupedBackground)
+}
+
+@main
+struct CloudoraApp: App {
+    @StateObject private var accounts = Accounts()
+    @AppStorage("appearance") private var theme = "system"
+    var body: some Scene {
+        WindowGroup {
+            Group {
+                if accounts.locked {
+                    Button("retry") { accounts.restore() }
+                } else if let model = accounts.workspace {
+                    Home(model: model).id(model.api.account.id)
+                        .sheet(isPresented: $accounts.adding) { SignIn() }
+                } else { SignIn() }
+            }
+            .environmentObject(accounts)
+            .tint(.iris)
+            .preferredColorScheme(theme == "system" ? nil : (theme == "dark" ? .dark : .light))
+            .alert("error", isPresented: Binding(get: { accounts.error != nil }, set: { if !$0 { accounts.error = nil } })) {
+                Button("OK") { accounts.error = nil }
+            } message: { Text(accounts.error ?? "") }
+        }
+    }
+}
+
+struct SignIn: View {
+    @EnvironmentObject var accounts: Accounts
+    @Environment(\.openURL) private var openURL
+    @Environment(\.dismiss) private var dismiss
+    @State private var address = "https://"
+    @State private var login = ""
+    @State private var password = ""
+    @State private var manual = false
+    @State private var job: Task<Void, Never>?
+    @State private var problem: String?
+    @State private var waiting = false
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 22) {
+                Image("Mark").resizable().frame(width: 92, height: 92)
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .shadow(color: .iris.opacity(0.24), radius: 16, y: 8)
+                VStack(spacing: 6) {
+                    Text("Cloudora").font(.system(.largeTitle, design: .rounded).bold())
+                    Text("connectHint").foregroundColor(.secondary).multilineTextAlignment(.center)
+                }
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("server").font(.subheadline.bold())
+                    TextField("https://cloud.example.org", text: $address)
+                        .keyboardType(.URL).textContentType(.URL)
+                    if manual {
+                        Divider()
+                        TextField("login", text: $login).textContentType(.username)
+                        Divider()
+                        SecureField("appPassword", text: $password).textContentType(.password)
+                    }
+                }
+                .textInputAutocapitalization(.never).disableAutocorrection(true)
+                .padding(20).background(Color.panel, in: RoundedRectangle(cornerRadius: 18))
+                .disabled(job != nil)
+                if let problem = problem { Text(problem).font(.callout).foregroundColor(.red) }
+                if job != nil {
+                    ProgressView()
+                    if waiting { Text("waiting").multilineTextAlignment(.center) }
+                    Button("cancel") { job?.cancel(); job = nil; waiting = false }
+                } else {
+                    Button(action: start) {
+                        Label(manual ? tr("signIn") : tr("openBrowser"), systemImage: manual ? "key.fill" : "arrow.up.right")
+                            .font(.headline).frame(maxWidth: .infinity).padding()
+                            .foregroundColor(.white).background(Color.iris, in: RoundedRectangle(cornerRadius: 16))
+                    }
+                    Button(manual ? tr("browserMode") : tr("manualMode")) { manual.toggle(); problem = nil }
+                    if accounts.adding { Button("cancel") { dismiss() } }
+                }
+            }.frame(maxWidth: 450).padding(24).padding(.top, 44).frame(maxWidth: .infinity)
+        }.background(Color.canvas.ignoresSafeArea())
+        .onDisappear { job?.cancel() }
+    }
+
+    private func start() {
+        problem = nil
+        job = Task { @MainActor in
+            defer { if !Task.isCancelled { job = nil; waiting = false } }
+            do {
+                let url = try Paths.server(address)
+                if manual {
+                    try await accounts.connect(server: url, login: login, password: password)
+                } else {
+                    let flow = try await LoginFlow.start(url)
+                    try Task.checkCancellation()
+                    waiting = true
+                    openURL(flow.login)
+                    let result = try await flow.wait(for: url)
+                    try await accounts.connect(server: Paths.server(result.server), login: result.loginName, password: result.appPassword)
+                }
+            } catch { if !Task.isCancelled { problem = message(error) } }
+        }
+    }
+}
+
+struct Home: View {
+    @ObservedObject var model: Workspace
+
+    var body: some View {
+        NavigationView {
+            Group {
+                switch model.section {
+                case .settings: Preferences(model: model)
+                case .transfers: Transfers(model: model)
+                default: Browser(model: model)
+                }
+            }
+            .background(Color.canvas.ignoresSafeArea())
+            .navigationTitle(model.title)
+        }
+        .navigationViewStyle(.stack)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            HStack(spacing: 0) {
+                ForEach(SectionID.allCases, id: \.self) { tab in
+                    Button { model.navigate(tab) } label: {
+                        VStack(spacing: 5) {
+                            Image(systemName: tab.symbol).font(.system(size: 19, weight: .semibold)).frame(height: 23)
+                                .overlay(alignment: .topTrailing) {
+                                    if tab == .transfers && model.transfers.contains(where: \.pending) {
+                                        Circle().fill(Color.sky).frame(width: 8, height: 8).offset(x: 5, y: -3)
+                                    }
+                                }
+                            Text(tr(tab.rawValue)).font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.75)
+                        }.frame(maxWidth: .infinity).padding(.vertical, 8).contentShape(Rectangle())
+                    }
+                    .foregroundColor(tab == model.section ? .iris : .secondary)
+                    .accessibilityAddTraits(tab == model.section ? .isSelected : [])
+                }
+            }.frame(maxWidth: 760).frame(maxWidth: .infinity).background(.regularMaterial)
+        }
+        .task { await model.refresh() }
+        .sheet(item: $model.presentation) { item in
+            switch item.content {
+            case .preview(let url): PreviewFile(url: url)
+            case .export(let url), .link(let url): ShareSheet(url: url)
+            }
+        }
+        .alert("error", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
+            Button("OK") { model.error = nil }
+        } message: { Text(model.error ?? "") }
+    }
+}

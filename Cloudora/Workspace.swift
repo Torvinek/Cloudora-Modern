@@ -1,0 +1,291 @@
+import SwiftUI
+
+@MainActor
+final class Accounts: ObservableObject {
+    @Published private(set) var profiles: [Account] = []
+    @Published private(set) var workspace: Workspace?
+    @Published var error: String?
+    @Published var adding = false
+    @Published var locked = false
+
+    init() { restore() }
+
+    func restore() {
+        do {
+            profiles = try Vault.read()
+            locked = false
+            if let first = profiles.first { select(first) }
+        } catch { locked = true; self.error = message(error) }
+    }
+
+    func connect(server: URL, login: String, password: String) async throws {
+        guard !locked, !login.isEmpty, !password.isEmpty, !login.contains(":") else { throw CloudError.permission }
+        var account = Account(server: server, login: login, password: password, uid: "")
+        let profile = try await Nextcloud(account: account).profile()
+        try Task.checkCancellation()
+        try Paths.validate(profile.id)
+        account.uid = profile.id
+        if let match = profiles.first(where: { $0.server == server && $0.uid == profile.id }) { account.id = match.id }
+        try update([account] + profiles.filter { $0.id != account.id })
+        adding = false
+    }
+
+    private func update(_ list: [Account]) throws {
+        guard workspace?.busy != true else { throw CloudError.permission }
+        try Vault.save(list)
+        profiles = list
+        if let first = list.first { select(first) } else { workspace = nil }
+    }
+
+    private func select(_ account: Account) {
+        workspace?.store.cleanTemp()
+        Thumbnails.shared.clear()
+        workspace = Workspace(account)
+    }
+
+    func switchTo(_ account: Account) {
+        do { try update([account] + profiles.filter { $0.id != account.id }) }
+        catch { self.error = message(error) }
+    }
+
+    func logout() {
+        guard let current = workspace, !current.busy else { return }
+        do {
+            try current.store.clear()
+            try update(profiles.filter { $0.id != current.api.account.id })
+            Thumbnails.shared.clear()
+        } catch { self.error = message(error) }
+    }
+}
+
+enum SectionID: String, CaseIterable {
+    case files, photos, favorites, transfers, settings
+    var symbol: String {
+        switch self {
+        case .files: return "folder.fill"
+        case .photos: return "photo.on.rectangle.angled"
+        case .favorites: return "star.fill"
+        case .transfers: return "arrow.up.arrow.down"
+        case .settings: return "gearshape.fill"
+        }
+    }
+}
+
+enum Ordering: String, CaseIterable { case byName, byDate, bySize }
+
+struct Transfer: Identifiable {
+    enum Kind { case upload(URL), download(Entry), keep(Entry), preview(Entry) }
+    enum Status: Equatable { case queued, running, done, failed(String), cancelled }
+    let id = UUID()
+    let kind: Kind
+    let path: String
+    var status = Status.queued
+    var result: URL?
+    var pending: Bool { status == .queued || status == .running }
+    var isUpload: Bool { if case .upload = kind { return true }; return false }
+}
+
+struct Presentation: Identifiable {
+    enum Content { case preview(URL), export(URL), link(URL) }
+    let id = UUID()
+    let content: Content
+}
+
+@MainActor
+final class Workspace: ObservableObject {
+    let api: Nextcloud
+    let store: LocalStore
+    @Published var section = SectionID.files
+    @Published var path = ""
+    @Published var offline = false
+    @Published var entries = [Entry]()
+    @Published var saved = [Entry]()
+    @Published var query = ""
+    @Published var order = Ordering.byName
+    @Published var limit = 100
+    @Published var loading = false
+    @Published var error: String?
+    @Published var quota: Profile.Quota?
+    @Published var transfers = [Transfer]()
+    @Published var presentation: Presentation?
+    @Published var preparing = 0
+    @Published var changing = false
+    private var generation = UUID()
+    private var worker: Task<Void, Never>?
+    private var activeID: UUID?
+
+    init(_ account: Account) {
+        api = Nextcloud(account: account)
+        store = LocalStore(owner: account.id)
+        store.cleanTemp()
+    }
+    var busy: Bool { changing || preparing > 0 || transfers.contains(where: \.pending) }
+    var visible: [Entry] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return entries.filter { q.isEmpty || $0.name.localizedCaseInsensitiveContains(q) }.sorted { a, b in
+            if a.folder != b.folder { return a.folder }
+            if order == .bySize && a.size != b.size { return a.size > b.size }
+            if order == .byDate && a.modified != b.modified { return (a.modified ?? .distantPast) > (b.modified ?? .distantPast) }
+            return a.name.localizedStandardCompare(b.name) == .orderedAscending
+        }
+    }
+    var title: String {
+        if offline { return tr("offline") }
+        if section == .files, let last = path.split(separator: "/").last { return String(last) }
+        return tr(section.rawValue)
+    }
+
+    func navigate(_ tab: SectionID, to folder: String = "", local: Bool = false) {
+        section = tab
+        path = folder
+        offline = local
+        query = ""
+        entries = []
+        order = tab == .photos ? .byDate : .byName
+        limit = 100
+        Task { await refresh() }
+    }
+
+    func refresh() async {
+        let ticket = UUID()
+        generation = ticket
+        loading = true
+        defer { if generation == ticket { loading = false } }
+        let disk = store
+        let local = await Task.detached(priority: .utility) { disk.saved() }.value
+        guard generation == ticket else { return }
+        saved = local
+        if offline { entries = saved; return }
+        do {
+            let listing: Nextcloud.Listing
+            switch section {
+            case .settings:
+                let profile = try await api.profile()
+                if ticket == generation { quota = profile.quota }
+                return
+            case .transfers: return
+            case .files: listing = .folder(path)
+            case .photos: listing = .photos(limit)
+            case .favorites: listing = .favorites
+            }
+            let rows = try await api.list(listing)
+            guard ticket == generation else { return }
+            entries = rows
+        } catch {
+            if ticket == generation && !Task.isCancelled { self.error = message(error) }
+        }
+    }
+
+    func change(_ method: String, _ target: String, destination: String? = nil, star: Bool? = nil) {
+        guard !changing else { return }
+        changing = true
+        Task {
+            defer { changing = false }
+            do {
+                try await api.change(method, path: target, destination: destination, star: star)
+                await refresh()
+            } catch { self.error = message(error) }
+        }
+    }
+
+    func share(_ item: Entry) {
+        changing = true
+        Task {
+            defer { changing = false }
+            do {
+                let url = try await api.share(item.path)
+                presentation = Presentation(content: .link(url))
+            } catch { self.error = message(error) }
+        }
+    }
+
+    func removeSaved(_ item: Entry) {
+        do { try store.remove(item); Task { await refresh() } }
+        catch { self.error = message(error) }
+    }
+
+    func open(_ item: Entry) {
+        if item.folder { navigate(.files, to: item.path) }
+        else if offline { presentation = Presentation(content: .preview(store.file(item))) }
+        else { enqueue(.preview(item), item.path) }
+    }
+
+    func importFiles(_ urls: [URL], into folder: String) {
+        let disk = store
+        preparing += 1
+        Task {
+            defer { preparing -= 1 }
+            for url in urls {
+                do {
+                    let staged = try await Task.detached(priority: .utility) {
+                        try disk.importFile(url, name: url.lastPathComponent)
+                    }.value
+                    enqueue(.upload(staged), folder + "/" + staged.lastPathComponent)
+                } catch { self.error = message(error) }
+            }
+        }
+    }
+
+    func enqueue(_ kind: Transfer.Kind, _ path: String) {
+        transfers.append(Transfer(kind: kind, path: path))
+        pump()
+    }
+
+    private func pump() {
+        guard worker == nil, let next = transfers.first(where: { $0.status == .queued }) else { return }
+        activeID = next.id
+        update(next.id, .running)
+        worker = Task {
+            defer { worker = nil; activeID = nil; pump() }
+            do {
+                try Task.checkCancellation()
+                switch next.kind {
+                case .upload(let src):
+                    try await api.upload(src, to: next.path)
+                    try? FileManager.default.removeItem(at: src)
+                    update(next.id, .done)
+                    await refresh()
+                case .keep(let file), .preview(let file), .download(let file):
+                    let url = try store.stage(file.name)
+                    try await api.download(file.path, to: url)
+                    switch next.kind {
+                    case .keep:
+                        try store.save(url, entry: file)
+                        update(next.id, .done)
+                        let disk = store
+                        saved = await Task.detached { disk.saved() }.value
+                        if offline { entries = saved }
+                    case .preview:
+                        update(next.id, .done, url)
+                        if presentation == nil { presentation = Presentation(content: .preview(url)) }
+                    default:
+                        update(next.id, .done, url)
+                        if presentation == nil { presentation = Presentation(content: .export(url)) }
+                    }
+                }
+            } catch {
+                if Task.isCancelled { update(next.id, .cancelled) }
+                else { update(next.id, .failed(message(error))); self.error = message(error) }
+            }
+        }
+    }
+
+    private func update(_ id: UUID, _ status: Transfer.Status, _ result: URL? = nil) {
+        if let i = transfers.firstIndex(where: { $0.id == id }) {
+            transfers[i].status = status
+            transfers[i].result = result
+        }
+    }
+
+    func cancel(_ job: Transfer) {
+        if activeID == job.id { worker?.cancel() } else { update(job.id, .cancelled) }
+    }
+    func retry(_ job: Transfer) { update(job.id, .queued); pump() }
+    func clearFinished() {
+        for job in transfers where !job.pending {
+            if case .upload(let url) = job.kind { try? FileManager.default.removeItem(at: url) }
+            if let url = job.result { try? FileManager.default.removeItem(at: url) }
+        }
+        transfers.removeAll { !$0.pending }
+    }
+}
