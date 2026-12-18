@@ -104,6 +104,20 @@ struct LocalStore: Sendable {
             options: [.atomic, .completeFileProtection])
     }
 
+    func record(_ entries: [String]) throws {
+        try prepare(base)
+        var folder = base
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try folder.setResourceValues(values)
+        try JSONEncoder().encode(entries).write(to: base.appendingPathComponent("history.json"), options: [.atomic, .completeFileProtection])
+    }
+
+    func history() -> [String] {
+        guard let data = try? Data(contentsOf: base.appendingPathComponent("history.json")) else { return [] }
+        return (try? JSONDecoder().decode([String].self, from: data)) ?? []
+    }
+
     func saved() -> [Entry] {
         let folders = (try? fm.contentsOfDirectory(at: base, includingPropertiesForKeys: nil)) ?? []
         return folders.compactMap { folder in

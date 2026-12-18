@@ -3,6 +3,9 @@ import UniformTypeIdentifiers
 
 struct Browser: View {
     @ObservedObject var model: Workspace
+    @AppStorage("fileGrid") private var grid = false
+    @State private var selecting = false
+    @State private var selected = Set<String>()
     @State private var edit: Edit?
     @State private var deletion: Entry?
     @State private var sharing: Entry?
@@ -11,6 +14,9 @@ struct Browser: View {
     @State private var target = ""
     var body: some View {
         content
+        .onChange(of: model.section) { _ in resetSelection() }
+        .onChange(of: model.path) { _ in resetSelection() }
+        .onChange(of: model.offline) { _ in resetSelection() }
         .searchable(text: $model.query, prompt: Text("search"))
         .toolbar { tools }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
@@ -41,6 +47,16 @@ struct Browser: View {
                         }
                     }.font(.subheadline.weight(.medium)).padding().background(Color.panel, in: RoundedRectangle(cornerRadius: 16))
                 }
+                if selecting {
+                    HStack {
+                        Button("cancel") { resetSelection() }
+                        Spacer()
+                        Button(tr("keep") + " (\(selected.count))") {
+                            for file in items where selected.contains(file.path) { model.enqueue(.keep(file), file.path) }
+                            resetSelection()
+                        }.disabled(selected.isEmpty)
+                    }
+                }
                 if model.loading || model.preparing > 0 || model.changing { ProgressView() }
                 if items.isEmpty && !model.loading {
                     VStack(spacing: 16) {
@@ -49,7 +65,7 @@ struct Browser: View {
                         Button("refresh") { Task { await model.refresh() } }
                     }.padding(.top, 70)
                 }
-                if model.section == .photos {
+                if model.section == .photos || grid {
                     photos(items)
                 } else {
                     rows(items)
@@ -61,14 +77,16 @@ struct Browser: View {
     @ViewBuilder private func photos(_ items: [Entry]) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 102), spacing: 4)], spacing: 4) {
             ForEach(items) { file in
-                Button { model.open(file) } label: {
+                Button { activate(file) } label: {
                     Color.panel.aspectRatio(1, contentMode: .fit)
-                        .overlay(Artwork(file: file, api: model.api, local: false))
+                        .overlay(Artwork(file: file, api: model.api, local: model.offline))
+                        .overlay(alignment: .bottom) { Text(file.name).font(.caption).lineLimit(1).padding(3).background(.regularMaterial) }
+                        .overlay(alignment: .topTrailing) { if selected.contains(file.path) { Image(systemName: "checkmark.circle.fill").background(Color.panel, in: Circle()) } }
                         .clipped().cornerRadius(7).accessibilityLabel(file.name)
                 }.contextMenu { actions(file) }
             }
         }
-        if model.entries.count >= model.limit {
+        if model.section == .photos && model.entries.count >= model.limit {
             Button("more") { model.limit += 100; Task { await model.refresh() } }
         }
     }
@@ -77,8 +95,9 @@ struct Browser: View {
         LazyVStack(spacing: 0) {
             ForEach(items) { file in
                 HStack(spacing: 10) {
-                    Button { model.open(file) } label: {
+                    Button { activate(file) } label: {
                         HStack(spacing: 12) {
+                            if selecting { Image(systemName: selected.contains(file.path) ? "checkmark.circle.fill" : "circle") }
                             Artwork(file: file, api: model.api, local: model.offline)
                                 .frame(width: 44, height: 44).clipped().cornerRadius(10)
                             VStack(alignment: .leading, spacing: 4) {
@@ -94,7 +113,7 @@ struct Browser: View {
                             }
                             Spacer(minLength: 0)
                         }.contentShape(Rectangle())
-                    }.buttonStyle(.plain)
+                    }.buttonStyle(.plain).contextMenu { actions(file) }
                     Menu { actions(file) } label: {
                         Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
                     }.accessibilityLabel("actions").disabled(model.changing)
@@ -115,6 +134,8 @@ struct Browser: View {
         }
         ToolbarItem(placement: .navigationBarTrailing) {
             Menu {
+                Button(grid ? tr("listView") : tr("gridView")) { grid.toggle() }
+                if !model.offline { Button("selectFiles") { selecting = true } }
                 Picker("sort", selection: $model.order) {
                     ForEach(Ordering.allCases, id: \.self) { Text(tr($0.rawValue)).tag($0) }
                 }
@@ -130,6 +151,17 @@ struct Browser: View {
                 } label: { Label("add", systemImage: "plus.circle.fill") }.disabled(model.changing)
             }
         }
+    }
+
+    private func resetSelection() {
+        selected.removeAll()
+        selecting = false
+    }
+
+    private func activate(_ file: Entry) {
+        guard selecting else { model.open(file); return }
+        guard !file.folder else { return }
+        if !selected.insert(file.path).inserted { selected.remove(file.path) }
     }
 
     private func shown(_ item: Binding<Entry?>) -> Binding<Bool> {

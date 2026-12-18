@@ -81,6 +81,8 @@ struct Transfer: Identifiable {
     let path: String
     var status = Status.queued
     var result: URL?
+    var rate: Double = 0
+    var remaining: Double?
     var pending: Bool { status == .queued || status == .running }
     var isUpload: Bool { if case .upload = kind { return true }; return false }
 }
@@ -105,6 +107,9 @@ final class Workspace: ObservableObject {
     @Published var limit = 100
     @Published var loading = false
     @Published var error: String?
+    @Published var history = [String]()
+    @Published var diagnostics = ""
+    @Published var checking = false
     @Published var quota: Profile.Quota?
     @Published var transfers = [Transfer]()
     @Published var presentation: Presentation?
@@ -118,7 +123,21 @@ final class Workspace: ObservableObject {
         api = Nextcloud(account: account)
         store = LocalStore(owner: account.id)
         store.cleanTemp()
+        history = store.history()
     }
+
+    func diagnose() async {
+        checking = true
+        defer { checking = false }
+        do {
+            diagnostics = "OCS…"
+            let version = try await api.serverVersion()
+            diagnostics = "Nextcloud " + version + " · WebDAV…"
+            _ = try await api.list(.folder(""))
+            diagnostics = "Nextcloud " + version + " · OCS ✓ · WebDAV ✓"
+        } catch { diagnostics += " · " + message(error) }
+    }
+
     var busy: Bool { changing || preparing > 0 || transfers.contains(where: \.pending) }
     var visible: [Entry] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -239,15 +258,22 @@ final class Workspace: ObservableObject {
             defer { worker = nil; activeID = nil; pump() }
             do {
                 try Task.checkCancellation()
+                let meter = TransferMeter { [weak self] rate, eta in
+                    Task { @MainActor in
+                        guard let self = self, let i = self.transfers.firstIndex(where: { $0.id == next.id && $0.status == .running }) else { return }
+                        self.transfers[i].rate = rate
+                        self.transfers[i].remaining = eta
+                    }
+                }
                 switch next.kind {
                 case .upload(let src):
-                    try await api.upload(src, to: next.path)
+                    try await api.upload(src, to: next.path, wifiOnly: UserDefaults.standard.bool(forKey: "wifiOnly"), meter: meter)
                     try? FileManager.default.removeItem(at: src)
                     update(next.id, .done)
                     await refresh()
                 case .keep(let file), .preview(let file), .download(let file):
                     let url = try store.stage(file.name)
-                    try await api.download(file.path, to: url)
+                    try await api.download(file.path, to: url, meter: meter)
                     switch next.kind {
                     case .keep:
                         try store.save(url, entry: file)
@@ -274,6 +300,16 @@ final class Workspace: ObservableObject {
         if let i = transfers.firstIndex(where: { $0.id == id }) {
             transfers[i].status = status
             transfers[i].result = result
+            let outcome: String
+            switch status {
+            case .done: outcome = tr("done")
+            case .cancelled: outcome = tr("cancelled")
+            case .failed(let reason): outcome = reason
+            default: return
+            }
+            history.insert(Date().formatted() + " · " + transfers[i].path + " · " + outcome, at: 0)
+            history = Array(history.prefix(100))
+            do { try store.record(history) } catch { self.error = message(error) }
         }
     }
 

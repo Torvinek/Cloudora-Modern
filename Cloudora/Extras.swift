@@ -7,6 +7,8 @@ struct Preferences: View {
     @ObservedObject var model: Workspace
     @EnvironmentObject var accounts: Accounts
     @AppStorage("appearance") private var theme = "system"
+    @AppStorage("accent") private var accent = "iris"
+    @AppStorage("wifiOnly") private var wifiOnly = false
     @State private var confirm = false
     var body: some View {
         Form {
@@ -35,6 +37,14 @@ struct Preferences: View {
                 Button("logout", role: .destructive) { confirm = true }
             }.disabled(model.busy)
             if model.busy { Text("busy") }
+            Toggle("wifiOnly", isOn: $wifiOnly)
+            Button("diagnose") { Task { await model.diagnose() } }.disabled(model.checking)
+            if !model.diagnostics.isEmpty { Text(model.diagnostics).font(.footnote) }
+            Picker("accent", selection: $accent) {
+                Text("Indigo").tag("iris")
+                Text("Sky").tag("sky")
+                Text("Mint").tag("mint")
+            }
             Picker("theme", selection: $theme) {
                 Text("system").tag("system")
                 Text("light").tag("light")
@@ -64,7 +74,12 @@ struct Transfers: View {
                         Text(job.path).lineLimit(2).truncationMode(.middle)
                         Group {
                             switch job.status {
-                            case .running: ProgressView()
+                            case .running:
+                                ProgressView()
+                                if job.rate > 0 {
+                                    Text(ByteCountFormatter.string(fromByteCount: Int64(job.rate), countStyle: .file) + "/s")
+                                    if let seconds = job.remaining { Text("≈ \(Int(seconds)) s") }
+                                }
                             case .queued: Text("queued")
                             case .done: Text("done")
                             case .cancelled: Text("cancelled")
@@ -81,6 +96,11 @@ struct Transfers: View {
                         Button("export") { model.presentation = Presentation(content: .export(url)) }
                     }
                 }.buttonStyle(.borderless)
+            }
+            if !model.history.isEmpty {
+                Section(header: Text("history")) {
+                    ForEach(Array(model.history.enumerated()), id: \.offset) { _, value in Text(value).font(.caption) }
+                }
             }
         }.toolbar { Button("clear") { model.clearFinished() } }
     }

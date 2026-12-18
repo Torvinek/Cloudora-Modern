@@ -20,11 +20,12 @@ jobs:
       - name: Build unsigned ARM64 application
         run: |
           set -euo pipefail
-          version=0.1.0
+          label=0.1.0-alpha
           if [[ "$GITHUB_REF_TYPE" = tag ]]; then
-            version="${GITHUB_REF_NAME#v}"
-            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            label="${GITHUB_REF_NAME#v}"
+            [[ "$label" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-alpha)?$ ]]
           fi
+          version="${label%-alpha}"
           xcodebuild -project Cloudora.xcodeproj -scheme Cloudora -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build/Derived \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ARCHS=arm64 \
@@ -39,59 +40,12 @@ jobs:
           test -f "$app/pl.lproj/Localizable.strings"
           test -f "$app/en.lproj/Localizable.strings"
           test ! -f "$app/embedded.mobileprovision"
-          /usr/bin/zip -qry Cloudora-Modern.ipa Payload
-          unzip -tq Cloudora-Modern.ipa
-          shasum -a 256 Cloudora-Modern.ipa > Cloudora-Modern.ipa.sha256
+          /usr/bin/zip -qry Cloudora-$label.ipa Payload
+          python3 ../scripts/verify_ipa.py "Cloudora-$label.ipa"
+          unzip -tq Cloudora-$label.ipa
+          shasum -a 256 Cloudora-$label.ipa > Cloudora-$label.ipa.sha256
       - uses: actions/upload-artifact@v6
         with:
           name: Cloudora-Modern-unsigned
-          path: build/Cloudora-Modern.ipa*
+          path: build/*.ipa*
           if-no-files-found: error
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v7
-        with:
-          name: Cloudora-Modern-unsigned
-          path: build
-      - name: Generate AltStore source and versioned downloads
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SOURCE_BASE: ${{ vars.ALTSTORE_BASE_URL }}
-        run: |
-          set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
-          ipa="Cloudora-Modern-$version.ipa"
-          old=()
-          if gh release view --json assets --jq '.assets[].name' | grep -Fxq apps.json; then
-            gh release download --pattern apps.json --dir build
-            old=(--previous build/apps.json)
-          fi
-          base="${SOURCE_BASE%/}"
-          download=()
-          if [[ -z "$base" ]]; then
-            base="https://github.com/$GITHUB_REPOSITORY/releases/latest/download"
-            download=(--download "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$ipa")
-          fi
-          python3 scripts/source.py build/Cloudora-Modern.ipa --base "$base" "${old[@]}" "${download[@]}"
-          if [[ -z "$SOURCE_BASE" ]]; then
-            python3 - <<'PY'
-          import json, pathlib
-          p = pathlib.Path("repository/apps.json")
-          data = json.loads(p.read_text())
-          data["apps"][0]["iconURL"] = data["sourceURL"].rsplit("/", 1)[0] + "/cloudora.png"
-          p.write_text(json.dumps(data, indent=2))
-          PY
-          fi
-          (cd repository/apps && sha256sum "$ipa" > "../../build/$ipa.sha256")
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "Cloudora Modern $version" \
-            "repository/apps/$ipa" "build/$ipa.sha256" repository/apps.json repository/icon.png repository/icons/cloudora.png
-      - uses: actions/upload-artifact@v6
-        with:
-          name: AltStore-repository
-          path: repository/

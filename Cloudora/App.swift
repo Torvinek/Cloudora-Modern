@@ -12,6 +12,7 @@ extension Color {
 @main
 struct CloudoraApp: App {
     @StateObject private var accounts = Accounts()
+    @AppStorage("accent") private var accent = "iris"
     @AppStorage("appearance") private var theme = "system"
     var body: some Scene {
         WindowGroup {
@@ -24,7 +25,7 @@ struct CloudoraApp: App {
                 } else { SignIn() }
             }
             .environmentObject(accounts)
-            .tint(.iris)
+            .tint(accent == "sky" ? .sky : (accent == "mint" ? .mint : .iris))
             .preferredColorScheme(theme == "system" ? nil : (theme == "dark" ? .dark : .light))
             .alert("error", isPresented: Binding(get: { accounts.error != nil }, set: { if !$0 { accounts.error = nil } })) {
                 Button("OK") { accounts.error = nil }

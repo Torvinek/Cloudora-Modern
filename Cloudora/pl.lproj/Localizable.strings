@@ -81,3 +81,10 @@
 "tlsError" = "Nie udało się potwierdzić bezpieczeństwa połączenia.";
 "connectionError" = "Nie można połączyć się z serwerem. Sprawdź sieć.";
 "operationError" = "Operacja nie powiodła się. Sprawdź pliki i ustawienia serwera.";
+"listView" = "Lista";
+"gridView" = "Siatka";
+"selectFiles" = "Zaznacz pliki";
+"wifiOnly" = "Wysyłaj tylko przez Wi-Fi";
+"diagnose" = "Sprawdź połączenie z serwerem";
+"accent" = "Kolor akcentu";
+"history" = "Historia";

@@ -81,3 +81,10 @@
 "tlsError" = "Could not verify the secure connection.";
 "connectionError" = "Cannot reach the server. Check your connection.";
 "operationError" = "Operation failed. Check your files and server settings.";
+"listView" = "List";
+"gridView" = "Grid";
+"selectFiles" = "Select files";
+"wifiOnly" = "Uploads over Wi-Fi only";
+"diagnose" = "Test server connection";
+"accent" = "Accent color";
+"history" = "History";

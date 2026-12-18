@@ -3,7 +3,7 @@ import Foundation
 import FoundationNetworking
 #endif
 
-private final class RedirectPolicy: NSObject, URLSessionTaskDelegate {
+class RedirectPolicy: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest,
@@ -112,6 +112,15 @@ struct Nextcloud {
         return body.data
     }
 
+    func serverVersion() async throws -> String {
+        struct Capabilities: Decodable {
+            struct Version: Decodable { let string: String }
+            let version: Version
+        }
+        let capabilities: Capabilities = try await ocs("cloud/capabilities")
+        return capabilities.version.string
+    }
+
     func profile() async throws -> Profile { try await ocs("cloud/user") }
 
     func share(_ path: String) async throws -> URL {
@@ -163,17 +172,18 @@ struct Nextcloud {
         if try HTTP.check(response) == 207 { _ = try MultiStatus(root: root, writing: true).read(data) }
     }
 
-    func upload(_ file: URL, to path: String) async throws {
+    func upload(_ file: URL, to path: String, wifiOnly: Bool = false, meter: TransferMeter? = nil) async throws {
         var r = try request(Paths.file(root, path), "PUT")
+        r.allowsCellularAccess = !wifiOnly
         r.setValue("*", forHTTPHeaderField: "If-None-Match")
         r.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-        let (_, response) = try await HTTP.session.upload(for: r, fromFile: file)
+        let (_, response) = try await HTTP.session.upload(for: r, fromFile: file, delegate: meter)
         try HTTP.check(response)
     }
 
-    func download(_ path: String, to file: URL) async throws {
+    func download(_ path: String, to file: URL, meter: TransferMeter? = nil) async throws {
         let r = try request(Paths.file(root, path), "GET")
-        let (tmp, response) = try await HTTP.session.download(for: r)
+        let (tmp, response) = try await HTTP.session.download(for: r, delegate: meter)
         defer { try? FileManager.default.removeItem(at: tmp) }
         try HTTP.check(response)
         try Task.checkCancellation()
@@ -185,7 +195,12 @@ struct Nextcloud {
         var parts = URLComponents(url: target, resolvingAgainstBaseURL: false)
         parts?.percentEncodedQuery = String(decoding: Paths.form(["file":path, "x":"320", "y":"320", "a":"1"]), as: UTF8.self)
         guard let url = parts?.url else { throw CloudError.address }
-        let (data, response) = try await HTTP.session.data(for: request(url, "GET"))
+        let (tmp, response) = try await HTTP.session.download(for: request(url, "GET"))
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        try HTTP.check(response)
+        let size = try tmp.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        guard size <= 2 * 1024 * 1024 else { throw CloudError.unsupported }
+        let data = try Data(contentsOf: tmp)
         try HTTP.check(response)
         return data
     }
