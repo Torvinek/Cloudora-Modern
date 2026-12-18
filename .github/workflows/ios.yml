@@ -8,6 +8,12 @@ on:
 permissions:
   contents: read
 jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+      - run: bash scripts/integration.sh
   build:
     runs-on: macos-15-intel
     timeout-minutes: 25
