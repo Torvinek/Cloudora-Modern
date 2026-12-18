@@ -33,7 +33,7 @@ jobs:
           ditto build/Derived/Build/Products/Release-iphoneos/Cloudora.app build/Payload/Cloudora.app
           cd build
           app=Payload/Cloudora.app
-          lipo -verify_arch arm64 "$app/Cloudora"
+          lipo "$app/Cloudora" -verify_arch arm64
           test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = pl.torvin.cloudora
           test "$(plutil -extract MinimumOSVersion raw "$app/Info.plist")" = 15.0
           test -f "$app/pl.lproj/Localizable.strings"
