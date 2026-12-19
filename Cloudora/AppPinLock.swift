@@ -247,7 +247,6 @@ private struct PinCover: View {
     let maskOnly: Bool
     let keychain: Bool
     @State private var pin = ""
-    @FocusState private var pinFocused: Bool
 
     var body: some View {
         GeometryReader { proxy in
@@ -301,7 +300,7 @@ private struct PinCover: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("pinEnterHint").font(.subheadline).foregroundColor(.secondary)
             SecureField("pinCode", text: $pin)
-                .keyboardType(.numberPad).textContentType(nil).focused($pinFocused)
+                .keyboardType(.numberPad).textContentType(nil)
                 .accessibilityIdentifier("app-pin-unlock")
                 .onChange(of: pin) { pin = PinCode.digits($0) }
                 .font(.system(.title3, design: .monospaced))

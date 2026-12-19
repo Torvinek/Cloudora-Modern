@@ -17,8 +17,9 @@ from pathlib import Path
 folder = Path("build/shots")
 for test in json.loads((folder/"manifest.json").read_text()):
     for item in test["attachments"]:
-        if "Cloudora-login" in item["suggestedHumanReadableName"]:
-            shutil.copyfile(folder/item["exportedFileName"], "repository/screenshots/login.png")
+        for key in ("login", "lock"):
+            if f"Cloudora-{key}" in item["suggestedHumanReadableName"]:
+                shutil.copyfile(folder/item["exportedFileName"], f"repository/screenshots/{key}.png")
 PY
 test -s repository/screenshots/login.png
 xcrun simctl list devices booted

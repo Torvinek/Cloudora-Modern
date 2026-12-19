@@ -65,7 +65,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: simulator-screen
-          path: repository/screenshots/login.png
+          path: repository/screenshots/*.png
   release:
     if: github.ref_type == 'tag'
     needs: [build, integration, screenshot]

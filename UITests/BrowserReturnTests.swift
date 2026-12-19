@@ -70,6 +70,10 @@ final class BrowserReturnTests: XCTestCase {
         app.launch()
         let locked = app.secureTextFields["app-pin-unlock"]
         XCTAssertTrue(locked.waitForExistence(timeout: 15))
+        let lockShot = XCTAttachment(screenshot: app.screenshot())
+        lockShot.name = "Cloudora-lock"
+        lockShot.lifetime = .keepAlways
+        add(lockShot)
         locked.tap()
         locked.typeText("471826")
         app.buttons["Unlock"].tap()
