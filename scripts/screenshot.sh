@@ -9,7 +9,7 @@ xcrun simctl keychain "$device" add-root-cert "$cert.crt"
 python3 scripts/ui_server.py "$cert.crt" "$cert.key" &
 server=$!
 trap 'kill "$server" || true' EXIT
-xcodebuild -project Cloudora.xcodeproj -scheme Cloudora -configuration Debug -destination "id=$device" -parallel-testing-enabled NO -derivedDataPath build/Simulator -resultBundlePath build/UI.xcresult test
+xcodebuild -project Cloudora.xcodeproj -scheme Cloudora -configuration Debug -destination "id=$device" -parallel-testing-enabled NO "ARCHS=$(uname -m)" ONLY_ACTIVE_ARCH=YES -derivedDataPath build/Simulator -resultBundlePath build/UI.xcresult test
 xcrun xcresulttool export attachments --path build/UI.xcresult --output-path build/shots
 python3 - <<'PY'
 import json, shutil
