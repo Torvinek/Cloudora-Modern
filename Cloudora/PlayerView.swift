@@ -223,6 +223,7 @@ struct PlayerView: View {
                         Text(String(format: "%d:%02d", model.elapsed / 60, model.elapsed % 60))
                             .font(.caption.monospacedDigit()).foregroundColor(.secondary)
                             .accessibilityLabel("playerElapsed")
+                            .accessibilityValue(String(format: "%d:%02d", model.elapsed / 60, model.elapsed % 60))
                             .accessibilityIdentifier("player-time")
                     }
                     if model.airPlaying { Text("playerAirPlayActive").font(.caption) }

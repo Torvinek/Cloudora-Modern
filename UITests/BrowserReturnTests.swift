@@ -81,7 +81,8 @@ final class BrowserReturnTests: XCTestCase {
         let clock = app.staticTexts["player-time"]
         XCTAssertTrue(clock.waitForExistence(timeout: 20))
         let advancing = NSPredicate { _, _ in
-            clock.exists && clock.label != "0:00"
+            guard clock.exists, let time = clock.value as? String else { return false }
+            return time.contains(":") && time != "0:00"
         }
         let playback = XCTNSPredicateExpectation(predicate: advancing, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [playback], timeout: 20), .completed)
