@@ -40,5 +40,25 @@ final class BrowserReturnTests: XCTestCase {
         XCTAssertTrue((editor.value as? String)?.contains("draft") == true)
         app.buttons["Save"].tap()
         XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 15))
+        app.buttons["Close"].tap()
+        app.buttons["tab-settings"].tap()
+        app.staticTexts["PIN lock"].tap()
+        let pin = app.secureTextFields["pinNew"]
+        XCTAssertTrue(pin.waitForExistence(timeout: 15))
+        pin.tap()
+        pin.typeText("471826")
+        let confirmation = app.secureTextFields["pinConfirm"]
+        confirmation.tap()
+        confirmation.typeText("471826")
+        app.buttons["Set PIN"].tap()
+        XCTAssertTrue(app.secureTextFields["pinCurrent"].waitForExistence(timeout: 15))
+        app.terminate()
+        app.launch()
+        let locked = app.secureTextFields["app-pin-unlock"]
+        XCTAssertTrue(locked.waitForExistence(timeout: 15))
+        locked.tap()
+        locked.typeText("471826")
+        app.buttons["Unlock"].tap()
+        XCTAssertTrue(app.buttons["tab-settings"].waitForExistence(timeout: 15))
     }
 }

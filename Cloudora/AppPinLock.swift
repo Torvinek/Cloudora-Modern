@@ -234,7 +234,8 @@ private struct PinCover: View {
                     Button("retry") { lock.retryKeychain() }
                 } else {
                     SecureField("pinCode", text: $pin)
-                        .keyboardType(.numberPad).textContentType(.none)
+                        .keyboardType(.numberPad).textContentType(nil)
+                        .accessibilityIdentifier("app-pin-unlock")
                         .onChange(of: pin) { pin = PinCode.digits($0) }
                         .textFieldStyle(.roundedBorder)
                     Button("pinUnlock") { lock.unlock(pin); pin = "" }
@@ -296,7 +297,8 @@ struct PinSettings: View {
     private func field(_ key: String, text: Binding<String>) -> some View {
         SecureField(tr(key), text: text)
             .keyboardType(.numberPad)
-            .textContentType(.none)
+            .textContentType(nil)
+            .accessibilityIdentifier(key)
             .onChange(of: text.wrappedValue) { text.wrappedValue = PinCode.digits($0) }
     }
 
