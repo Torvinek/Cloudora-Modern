@@ -14,6 +14,16 @@
       "tintColor": "6366F1",
       "versions": [
         {
+          "version": "0.1.1",
+          "marketingVersion": "0.1.1-alpha",
+          "buildVersion": "36",
+          "date": "2026-12-19T17:53:50Z",
+          "size": 1230945,
+          "minOSVersion": "15.0",
+          "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.1-alpha/Cloudora-0.1.1-alpha.ipa",
+          "localizedDescription": "Cloudora Modern 0.1.1-alpha dodaje kosz Nextcloud z zaznaczaniem wielu pozycji oraz historię wersji z pobieraniem i przywracaniem. Trwałe operacje wymagają potwierdzenia. Wydanie testowe dla ARM64 i iOS 15.0+, IPA do własnego podpisania."
+        },
+        {
           "version": "0.1.0",
           "marketingVersion": "0.1.0-alpha",
           "buildVersion": "28",
@@ -39,11 +49,11 @@
           "NSLocalNetworkUsageDescription": "Connect to your Nextcloud server on the local network."
         }
       },
-      "version": "0.1.0",
-      "versionDate": "2026-12-19T17:17:21Z",
-      "versionDescription": "Alpha build 28 do własnego podpisania. Wbudowany edytor UTF-8 z kolorowaniem składni, numerami wierszy i kontrolą konfliktów. W pakiecie również obsługa ZIP, szczegóły plików i sumy kontrolne. ARM64, iOS 15.0+.",
-      "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.0-alpha/Cloudora-0.1.0-alpha.ipa",
-      "size": 1100673
+      "version": "0.1.1",
+      "versionDate": "2026-12-19T17:53:50Z",
+      "versionDescription": "Cloudora Modern 0.1.1-alpha dodaje kosz Nextcloud z zaznaczaniem wielu pozycji oraz historię wersji z pobieraniem i przywracaniem. Trwałe operacje wymagają potwierdzenia. Wydanie testowe dla ARM64 i iOS 15.0+, IPA do własnego podpisania.",
+      "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.1-alpha/Cloudora-0.1.1-alpha.ipa",
+      "size": 1230945
     }
   ],
   "news": [],
