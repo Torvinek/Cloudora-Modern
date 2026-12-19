@@ -87,7 +87,13 @@
 "selectFiles" = "Select files";
 "wifiOnly" = "Uploads over Wi-Fi only";
 "diagnose" = "Test server connection";
-"accent" = "Accent color";
+"colorTheme" = "Color theme";
+"theme-iris" = "Indigo";
+"theme-sky" = "Sky";
+"theme-mint" = "Mint";
+"theme-amethyst" = "Amethyst";
+"theme-coral" = "Coral";
+"theme-amber" = "Amber";
 "history" = "History";
 "needWifi" = "Connect to Wi-Fi and retry the transfer.";
 "finishLogin" = "Finish sign-in";

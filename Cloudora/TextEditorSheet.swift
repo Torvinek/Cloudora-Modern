@@ -83,6 +83,7 @@ final class TextEditorModel: ObservableObject {
 }
 
 struct TextEditorSheet: View {
+    @Environment(\.cloudoraTheme) private var theme
     @StateObject private var model: TextEditorModel
     @StateObject private var controls = CodeEditorControls()
     @AppStorage("codeFontSize") private var fontSize = 14.0
@@ -170,7 +171,7 @@ struct TextEditorSheet: View {
             if let searchMessage = searchMessage { Text(searchMessage).font(.caption).foregroundColor(.secondary) }
         }
         .padding(10)
-        .background(Color.canvas)
+        .background(theme.canvas)
     }
 
     @ToolbarContentBuilder private var tools: some ToolbarContent {

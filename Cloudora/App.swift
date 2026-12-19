@@ -1,11 +1,7 @@
 import SwiftUI
 
 extension Color {
-    static let iris = Color(red: 99/255, green: 102/255, blue: 241/255)
     static let sky = Color(red: 56/255, green: 189/255, blue: 248/255)
-    static let canvas = Color(UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 15/255, green: 23/255, blue: 42/255, alpha: 1) : .systemGroupedBackground
-    })
     static let panel = Color(UIColor.secondarySystemGroupedBackground)
 }
 
@@ -15,12 +11,14 @@ struct CloudoraApp: App {
     @StateObject private var accounts = Accounts()
     @StateObject private var pinLock = AppPinLock()
     @AppStorage("accent") private var accent = "iris"
-    @AppStorage("appearance") private var theme = "system"
+    @AppStorage("appearance") private var appearance = "system"
+    private var theme: CloudoraTheme { CloudoraTheme(rawValue: accent) ?? .iris }
+
     var body: some Scene {
         WindowGroup {
             Group {
                 if !pinLock.showContent {
-                    Color.canvas.ignoresSafeArea()
+                    theme.canvas.ignoresSafeArea()
                 } else if accounts.locked {
                     Button("retry") { accounts.restore() }
                 } else if let model = accounts.workspace {
@@ -35,8 +33,9 @@ struct CloudoraApp: App {
             .environmentObject(pinLock)
             .task { pinLock.scene(lifecycle) }
             .onChange(of: lifecycle) { pinLock.scene($0) }
-            .tint(accent == "sky" ? .sky : (accent == "mint" ? .mint : .iris))
-            .preferredColorScheme(theme == "system" ? nil : (theme == "dark" ? .dark : .light))
+            .environment(\.cloudoraTheme, theme)
+            .tint(theme.accent)
+            .preferredColorScheme(CloudoraTheme.colorScheme(appearance))
             .alert("error", isPresented: Binding(get: { accounts.error != nil }, set: { if !$0 { accounts.error = nil } })) {
                 Button("OK") { accounts.error = nil }
             } message: { Text(accounts.error ?? "") }
@@ -52,6 +51,7 @@ private struct BrowserSession: Codable {
 }
 
 struct SignIn: View {
+    @Environment(\.cloudoraTheme) private var theme
     @Environment(\.scenePhase) private var phase
     @State private var session: BrowserSession?
     @State private var hasLeft = false
@@ -71,7 +71,7 @@ struct SignIn: View {
             VStack(spacing: 22) {
                 Image("Mark").resizable().frame(width: 92, height: 92)
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .shadow(color: .iris.opacity(0.24), radius: 16, y: 8)
+                    .shadow(color: theme.accent.opacity(0.24), radius: 16, y: 8)
                 VStack(spacing: 6) {
                     Text("Cloudora").font(.system(.largeTitle, design: .rounded).bold())
                     Text("connectHint").foregroundColor(.secondary).multilineTextAlignment(.center)
@@ -104,13 +104,13 @@ struct SignIn: View {
                     Button(action: start) {
                         Label(manual ? tr("signIn") : tr("openBrowser"), systemImage: manual ? "key.fill" : "arrow.up.right")
                             .font(.headline).frame(maxWidth: .infinity).padding()
-                            .foregroundColor(.white).background(Color.iris, in: RoundedRectangle(cornerRadius: 16))
+                            .foregroundColor(.white).background(theme.strong, in: RoundedRectangle(cornerRadius: 16))
                     }
                     Button(manual ? tr("browserMode") : tr("manualMode")) { manual.toggle(); problem = nil }
                     if accounts.adding { Button("cancel") { dismiss() } }
                 }
             }.frame(maxWidth: 450).padding(24).padding(.top, 44).frame(maxWidth: .infinity)
-        }.background(Color.canvas.ignoresSafeArea())
+        }.background(theme.canvas.ignoresSafeArea())
         .onAppear {
             do {
                 if let saved = try Vault.load(BrowserSession.self, named: "pendingLogin") {
@@ -188,7 +188,7 @@ struct SignIn: View {
 }
 
 struct Home: View {
-    @AppStorage("accent") private var accent = "iris"
+    @Environment(\.cloudoraTheme) private var theme
     @ObservedObject var model: Workspace
 
     var body: some View {
@@ -201,7 +201,7 @@ struct Home: View {
                     default: Browser(model: model)
                     }
                 }
-                .background(Color.canvas.ignoresSafeArea())
+                .background(theme.canvas.ignoresSafeArea())
                 .navigationTitle(model.title)
             }
             .navigationViewStyle(.stack)
@@ -235,13 +235,13 @@ struct Home: View {
                         Image(systemName: tab.symbol).font(.system(size: 19, weight: .semibold)).frame(height: 23)
                             .overlay(alignment: .topTrailing) {
                                 if tab == .transfers && model.transfers.contains(where: \.pending) {
-                                    Circle().fill(Color.sky).frame(width: 8, height: 8).offset(x: 5, y: -3)
+                                    Circle().fill(theme.secondary).frame(width: 8, height: 8).offset(x: 5, y: -3)
                                 }
                             }
                         Text(tr(tab.rawValue)).font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.75)
                     }.frame(maxWidth: .infinity).padding(.vertical, 8).contentShape(Rectangle())
                 }
-                .foregroundColor(tab == model.section ? (accent == "sky" ? .sky : (accent == "mint" ? .mint : .iris)) : .secondary)
+                .foregroundColor(tab == model.section ? theme.accent : .secondary)
                 .accessibilityIdentifier("tab-" + tab.rawValue)
                 .accessibilityAddTraits(tab == model.section ? .isSelected : [])
             }

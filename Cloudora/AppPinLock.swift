@@ -322,7 +322,10 @@ private struct PinCover: View {
     @ObservedObject var lock: AppPinLock
     let maskOnly: Bool
     let keychain: Bool
+    @AppStorage("accent") private var accent = "iris"
+    @AppStorage("appearance") private var appearance = "system"
     @State private var pin = ""
+    private var theme: CloudoraTheme { CloudoraTheme(rawValue: accent) ?? .iris }
 
     var body: some View {
         GeometryReader { proxy in
@@ -330,7 +333,7 @@ private struct PinCover: View {
                 VStack(spacing: 22) {
                     Image("Mark").resizable().frame(width: 76, height: 76)
                         .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
-                        .shadow(color: Color.iris.opacity(0.25), radius: 24, y: 7)
+                        .shadow(color: theme.accent.opacity(0.25), radius: 24, y: 7)
                         .accessibilityHidden(true)
                     if !maskOnly { unlockControls }
                 }
@@ -341,12 +344,14 @@ private struct PinCover: View {
         }
         .background {
             ZStack {
-                Color.canvas
-                LinearGradient(colors: [.iris.opacity(0.20), .sky.opacity(0.08), .clear],
+                theme.canvas
+                LinearGradient(colors: [theme.accent.opacity(0.20), theme.secondary.opacity(0.08), .clear],
                                startPoint: .topLeading, endPoint: .bottomTrailing)
             }.ignoresSafeArea()
         }
-        .tint(.iris)
+        .environment(\.cloudoraTheme, theme)
+        .tint(theme.accent)
+        .preferredColorScheme(CloudoraTheme.colorScheme(appearance))
     }
 
     private var unlockControls: some View {
@@ -364,7 +369,7 @@ private struct PinCover: View {
                 pinCard
             } else {
                 VStack(spacing: 12) {
-                    Image(systemName: "lock.shield.fill").font(.title2).foregroundColor(.iris)
+                    Image(systemName: "lock.shield.fill").font(.title2).foregroundColor(theme.accent)
                     ProgressView().accessibilityLabel("pinBiometricWaiting")
                     Text("pinBiometricWaiting").font(.subheadline).foregroundColor(.secondary)
                 }.frame(maxWidth: .infinity).padding(.vertical, 22)
@@ -402,6 +407,7 @@ struct PinSettings: View {
     private enum Field: Hashable { case current, pin, confirm }
     @ObservedObject var workspace: Workspace
     @EnvironmentObject var lock: AppPinLock
+    @Environment(\.cloudoraTheme) private var theme
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
     @State private var selected = Field.pin
@@ -489,7 +495,7 @@ struct PinSettings: View {
             .contentShape(RoundedRectangle(cornerRadius: 10))
             .background {
                 if selected == field {
-                    RoundedRectangle(cornerRadius: 10).fill(Color.iris.opacity(0.10))
+                    RoundedRectangle(cornerRadius: 10).fill(theme.accent.opacity(0.10))
                 }
             }
         }

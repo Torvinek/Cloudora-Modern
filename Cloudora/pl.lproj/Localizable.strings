@@ -87,7 +87,13 @@
 "selectFiles" = "Zaznacz pliki";
 "wifiOnly" = "Wysyłaj tylko przez Wi-Fi";
 "diagnose" = "Sprawdź połączenie z serwerem";
-"accent" = "Kolor akcentu";
+"colorTheme" = "Motyw kolorystyczny";
+"theme-iris" = "Indigo";
+"theme-sky" = "Błękit";
+"theme-mint" = "Mięta";
+"theme-amethyst" = "Ametyst";
+"theme-coral" = "Koral";
+"theme-amber" = "Bursztyn";
 "history" = "Historia";
 "needWifi" = "Połącz się z Wi-Fi i ponów transfer.";
 "finishLogin" = "Dokończ logowanie";

@@ -185,6 +185,7 @@ final class PlaybackModel: ObservableObject {
 }
 
 struct PlayerView: View {
+    @Environment(\.cloudoraTheme) private var theme
     @ObservedObject var workspace: Workspace
     @StateObject private var model: PlaybackModel
     @Environment(\.dismiss) private var dismiss
@@ -230,7 +231,7 @@ struct PlayerView: View {
                     RoutePicker().frame(width: 44, height: 44)
                 }.padding(.horizontal, 12).background(Color.panel)
             }
-            .background(Color.canvas)
+            .background(theme.canvas)
             .navigationTitle("Cloudora Player")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

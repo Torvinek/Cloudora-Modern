@@ -60,11 +60,7 @@ struct Preferences: View {
             }.disabled(model.busy)
             if model.busy { Text("busy") }
             Section(header: Text("settingsAppearance")) {
-                Picker("accent", selection: $accent) {
-                    Text("Indigo").tag("iris")
-                    Text("Sky").tag("sky")
-                    Text("Mint").tag("mint")
-                }
+                ThemePicker(selection: $accent)
                 Picker("theme", selection: $theme) {
                     Text("system").tag("system")
                     Text("light").tag("light")
@@ -106,6 +102,7 @@ struct Preferences: View {
 }
 
 struct Transfers: View {
+    @Environment(\.cloudoraTheme) private var theme
     @ObservedObject var model: Workspace
 
     var body: some View {
@@ -113,7 +110,7 @@ struct Transfers: View {
             if model.transfers.isEmpty { Text("noTransfers").foregroundColor(.secondary) }
             ForEach(model.transfers) { job in
                 HStack(alignment: .top, spacing: 12) {
-                    Image(systemName: job.kind.symbol).foregroundColor(.iris).font(.title2)
+                    Image(systemName: job.kind.symbol).foregroundColor(theme.accent).font(.title2)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 6) {
                         Text(tr(job.kind.title)).font(.subheadline.weight(.semibold))

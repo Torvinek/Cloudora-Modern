@@ -2,6 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct Browser: View {
+    @Environment(\.cloudoraTheme) private var theme
     @ObservedObject var model: Workspace
     @AppStorage("fileGrid") private var grid = false
     @State private var selecting = false
@@ -91,7 +92,7 @@ struct Browser: View {
                 if model.loading || model.preparing > 0 || model.changing { ProgressView() }
                 if items.isEmpty && !model.loading {
                     VStack(spacing: 16) {
-                        Image(systemName: model.query.isEmpty ? "tray" : "magnifyingglass").font(.largeTitle).foregroundColor(.iris)
+                        Image(systemName: model.query.isEmpty ? "tray" : "magnifyingglass").font(.largeTitle).foregroundColor(theme.accent)
                         Text(model.query.isEmpty ? tr("empty") : tr("noResults")).foregroundColor(.secondary)
                         Button("refresh") { Task { await model.refresh() } }
                     }.padding(.top, 70)
@@ -136,7 +137,7 @@ struct Browser: View {
                                 HStack(spacing: 5) {
                                     if file.favorite { Image(systemName: "star.fill").foregroundColor(.orange) }
                                     if model.savedPaths.contains(file.path) {
-                                        Image(systemName: "arrow.down.circle.fill").foregroundColor(.iris)
+                                        Image(systemName: "arrow.down.circle.fill").foregroundColor(theme.accent)
                                     }
                                     if !file.folder { Text(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file)) }
                                     if let date = file.modified { Text(date, style: .date) }
@@ -250,6 +251,7 @@ struct Browser: View {
 }
 
 struct Artwork: View {
+    @Environment(\.cloudoraTheme) private var theme
     @AppStorage("showThumbnails") private var showThumbnails = true
     let file: Entry
     let api: Nextcloud
@@ -260,9 +262,9 @@ struct Artwork: View {
             if let image = image {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
-                Color.iris.opacity(0.08)
+                theme.accent.opacity(0.08)
                 Image(systemName: file.symbol).font(.title2)
-                    .foregroundStyle(LinearGradient(colors: [.sky, .iris], startPoint: .top, endPoint: .bottom))
+                    .foregroundStyle(LinearGradient(colors: [theme.secondary, theme.accent], startPoint: .top, endPoint: .bottom))
             }
         }
         .task(id: file.etag + file.path + String(showThumbnails)) {

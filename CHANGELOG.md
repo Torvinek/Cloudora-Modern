@@ -1,5 +1,10 @@
 # Historia zmian
 
+## 0.1.8-alpha
+
+- Ustawienia mają sześć motywów kolorystycznych z podglądem. Indigo, Błękit, Mięta, Ametyst, Koral i Bursztyn współpracują z jasnym, ciemnym i systemowym wyglądem.
+- Wybrany motyw zmienia akcenty interfejsu, ikony plików i ekran odblokowania. Cloudora zapamiętuje wybór.
+
 ## 0.1.7-alpha
 
 - Ustawianie i wpisywanie PIN-u używa klawiatury numerycznej wbudowanej w Cloudorę. Działa bez klawiatury systemowej.

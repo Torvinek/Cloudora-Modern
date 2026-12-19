@@ -42,6 +42,14 @@ final class BrowserReturnTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 15))
         app.buttons["Close"].tap()
         app.buttons["tab-settings"].tap()
+        let sky = app.buttons["theme-choice-sky"]
+        for _ in 0..<4 {
+            if sky.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(sky.isHittable)
+        sky.tap()
+        XCTAssertTrue(sky.isSelected)
         let diagnostics = app.buttons["server-diagnostics"]
         let tabBar = app.buttons["tab-settings"]
         for _ in 0..<8 {
@@ -79,7 +87,11 @@ final class BrowserReturnTests: XCTestCase {
         add(lockShot)
         tapPIN(fixturePIN, app: app)
         app.buttons["Unlock"].tap()
-        XCTAssertTrue(app.buttons["tab-settings"].waitForExistence(timeout: 15))
+        let settings = app.buttons["tab-settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 15))
+        settings.tap()
+        XCTAssertTrue(sky.waitForExistence(timeout: 15))
+        XCTAssertTrue(sky.isSelected)
         app.buttons["tab-files"].tap()
         let audio = app.staticTexts["sample.wav"]
         XCTAssertTrue(audio.waitForExistence(timeout: 20))

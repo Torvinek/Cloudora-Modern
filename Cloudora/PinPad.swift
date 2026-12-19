@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct PinPad: View {
+    @Environment(\.cloudoraTheme) private var theme
     let append: (Int) -> Void
     let erase: () -> Void
     var canErase: Bool = true
@@ -21,7 +22,7 @@ struct PinPad: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundColor(.iris)
+                .foregroundColor(theme.accent)
                 .accessibilityLabel("pinErase")
                 .accessibilityIdentifier("pin-key-delete")
                 .disabled(!canErase)
@@ -44,21 +45,24 @@ struct PinPad: View {
 }
 
 private struct PinKeyStyle: ButtonStyle {
+    @Environment(\.cloudoraTheme) private var theme
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundColor(configuration.isPressed ? .white : .primary)
             .background {
                 RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .fill(configuration.isPressed ? Color.iris : Color.iris.opacity(0.10))
+                    .fill(configuration.isPressed ? theme.strong : theme.accent.opacity(0.10))
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .strokeBorder(Color.iris.opacity(0.16), lineWidth: 1)
+                    .strokeBorder(theme.accent.opacity(0.16), lineWidth: 1)
             }
     }
 }
 
 struct PinDots: View {
+    @Environment(\.cloudoraTheme) private var theme
     let count: Int
     var selected = false
 
@@ -66,8 +70,8 @@ struct PinDots: View {
         HStack(spacing: 8) {
             ForEach(0..<PinCode.length, id: \.self) { index in
                 Circle()
-                    .fill(index < count ? Color.iris : .clear)
-                    .overlay { Circle().strokeBorder(selected ? Color.iris : Color.secondary.opacity(0.5), lineWidth: 1.5) }
+                    .fill(index < count ? theme.accent : .clear)
+                    .overlay { Circle().strokeBorder(selected ? theme.accent : Color.secondary.opacity(0.5), lineWidth: 1.5) }
                     .frame(width: 11, height: 11)
             }
         }
