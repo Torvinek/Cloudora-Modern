@@ -14,6 +14,16 @@
       "tintColor": "6366F1",
       "versions": [
         {
+          "version": "0.1.5",
+          "marketingVersion": "0.1.5-alpha",
+          "buildVersion": "60",
+          "date": "2026-12-19T19:03:30Z",
+          "size": 1536804,
+          "minOSVersion": "15.0",
+          "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.5-alpha/Cloudora-0.1.5-alpha.ipa",
+          "localizedDescription": "Cloudora Player odtwarza wideo i audio lokalnie lub strumieniowo z Nextcloud. Dodano zmianę prędkości, wybór AirPlay i zapamiętywanie pozycji. Dolny pasek już nie zasłania ustawień. Odświeżony ekran blokady od razu wywołuje Touch ID lub Face ID, jeśli są włączone, a po nieudanej lub anulowanej próbie pokazuje PIN. Niepodpisany IPA dla iOS 15+ i ARM64."
+        },
+        {
           "version": "0.1.4",
           "marketingVersion": "0.1.4-alpha",
           "buildVersion": "51",
@@ -81,11 +91,11 @@
           "NSLocalNetworkUsageDescription": "Connect to your Nextcloud server on the local network."
         }
       },
-      "version": "0.1.4",
-      "versionDate": "2026-12-19T18:52:18Z",
-      "versionDescription": "Cloudora Modern 0.1.4-alpha poprawia dolny pasek nawigacji. Ostatnie pozycje Ustawień można przewinąć i nacisnąć nad paskiem. Wydanie testowe dla ARM64 i iOS 15.0+.",
-      "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.4-alpha/Cloudora-0.1.4-alpha.ipa",
-      "size": 1424738
+      "version": "0.1.5",
+      "versionDate": "2026-12-19T19:03:30Z",
+      "versionDescription": "Cloudora Player odtwarza wideo i audio lokalnie lub strumieniowo z Nextcloud. Dodano zmianę prędkości, wybór AirPlay i zapamiętywanie pozycji. Dolny pasek już nie zasłania ustawień. Odświeżony ekran blokady od razu wywołuje Touch ID lub Face ID, jeśli są włączone, a po nieudanej lub anulowanej próbie pokazuje PIN. Niepodpisany IPA dla iOS 15+ i ARM64.",
+      "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.5-alpha/Cloudora-0.1.5-alpha.ipa",
+      "size": 1536804
     }
   ],
   "news": [],
