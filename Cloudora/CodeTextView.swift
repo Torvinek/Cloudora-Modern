@@ -70,7 +70,7 @@ final class CodeEditorControls: ObservableObject {
         let old = editor.text ?? ""
         let selected = editor.selectedRange
         editor.undoManager?.registerUndo(withTarget: editor) { target in
-            apply(old, selection: selected, to: target)
+            MainActor.assumeIsolated { apply(old, selection: selected, to: target) }
         }
         editor.textStorage.replaceCharacters(in: NSRange(location: 0, length: editor.textStorage.length), with: value)
         editor.selectedRange = selection
@@ -165,12 +165,18 @@ struct CodeTextView: UIViewRepresentable {
                 }, onCancel: { worker.cancel() })
                 guard !Task.isCancelled, let canvas = canvas else { return }
                 canvas.gutter.lines = layout
-                let manager = canvas.editor.layoutManager
-                let length = canvas.editor.textStorage.length
-                manager.removeTemporaryAttribute(.foregroundColor, forCharacterRange: NSRange(location: 0, length: length))
+                let storage = canvas.editor.textStorage
+                let length = storage.length
+                let selection = canvas.editor.selectedRange
+                let typing = canvas.editor.typingAttributes
+                storage.beginEditing()
+                storage.addAttribute(.foregroundColor, value: UIColor.label, range: NSRange(location: 0, length: length))
                 for token in layout.tokens where NSMaxRange(token.range) <= length {
-                    manager.addTemporaryAttribute(.foregroundColor, value: Self.color(token.style), forCharacterRange: token.range)
+                    storage.addAttribute(.foregroundColor, value: Self.color(token.style), range: token.range)
                 }
+                storage.endEditing()
+                if canvas.editor.selectedRange != selection { canvas.editor.selectedRange = selection }
+                canvas.editor.typingAttributes = typing
                 canvas.gutter.setNeedsDisplay()
             }
         }

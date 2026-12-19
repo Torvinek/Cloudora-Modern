@@ -179,7 +179,7 @@ enum ZipArchive {
 actor ZipWriter {
     private var archive: Archive?
 
-    init(output: URL) throws { archive = try Archive(url: output, accessMode: .create) }
+    init(output: URL) throws { archive = try Archive(url: output, accessMode: .create, pathEncoding: nil) }
 
     func add(_ source: URL, as path: String, folder: Bool, cancellation: Progress) throws {
         if cancellation.isCancelled { throw CancellationError() }
