@@ -14,6 +14,16 @@
       "tintColor": "6366F1",
       "versions": [
         {
+          "version": "0.1.6",
+          "marketingVersion": "0.1.6-alpha",
+          "buildVersion": "64",
+          "date": "2026-12-19T22:22:28Z",
+          "size": 1558716,
+          "minOSVersion": "15.0",
+          "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.6-alpha/Cloudora-0.1.6-alpha.ipa",
+          "localizedDescription": "Poprawiono ekran ustawiania PIN-u i Face ID lub Touch ID. Dolny pasek jest ukryty podczas konfiguracji PIN-u. Aplikacja wyjaśnia kolejność ustawień i pokazuje dokładniejsze komunikaty iOS o dostępności biometrii. Niepodpisany IPA dla iOS 15+ i ARM64."
+        },
+        {
           "version": "0.1.5",
           "marketingVersion": "0.1.5-alpha",
           "buildVersion": "60",
@@ -91,11 +101,11 @@
           "NSLocalNetworkUsageDescription": "Connect to your Nextcloud server on the local network."
         }
       },
-      "version": "0.1.5",
-      "versionDate": "2026-12-19T19:03:30Z",
-      "versionDescription": "Cloudora Player odtwarza wideo i audio lokalnie lub strumieniowo z Nextcloud. Dodano zmianę prędkości, wybór AirPlay i zapamiętywanie pozycji. Dolny pasek już nie zasłania ustawień. Odświeżony ekran blokady od razu wywołuje Touch ID lub Face ID, jeśli są włączone, a po nieudanej lub anulowanej próbie pokazuje PIN. Niepodpisany IPA dla iOS 15+ i ARM64.",
-      "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.5-alpha/Cloudora-0.1.5-alpha.ipa",
-      "size": 1536804
+      "version": "0.1.6",
+      "versionDate": "2026-12-19T22:22:28Z",
+      "versionDescription": "Poprawiono ekran ustawiania PIN-u i Face ID lub Touch ID. Dolny pasek jest ukryty podczas konfiguracji PIN-u. Aplikacja wyjaśnia kolejność ustawień i pokazuje dokładniejsze komunikaty iOS o dostępności biometrii. Niepodpisany IPA dla iOS 15+ i ARM64.",
+      "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.6-alpha/Cloudora-0.1.6-alpha.ipa",
+      "size": 1558716
     }
   ],
   "news": [],
