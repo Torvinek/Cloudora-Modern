@@ -34,4 +34,7 @@ done
 python3 -m venv "$RUNNER_TEMP/browser"
 source "$RUNNER_TEMP/browser/bin/activate"
 pip -q install selenium
-swift test --filter ServerTests
+if ! swift test --filter ServerTests; then
+  sudo awk '$7 ~ /^\/cloud\/remote.php\/dav\/(trashbin|versions)\// {print $6, $7, $9}' /var/log/nginx/access.log
+  exit 1
+fi
