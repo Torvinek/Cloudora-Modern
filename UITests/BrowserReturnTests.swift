@@ -74,5 +74,16 @@ final class BrowserReturnTests: XCTestCase {
         locked.typeText("471826")
         app.buttons["Unlock"].tap()
         XCTAssertTrue(app.buttons["tab-settings"].waitForExistence(timeout: 15))
+        app.buttons["tab-files"].tap()
+        let audio = app.staticTexts["sample.wav"]
+        XCTAssertTrue(audio.waitForExistence(timeout: 20))
+        audio.tap()
+        let clock = app.staticTexts["player-time"]
+        XCTAssertTrue(clock.waitForExistence(timeout: 20))
+        let advancing = NSPredicate { _, _ in
+            clock.exists && clock.label != "0:00"
+        }
+        let playback = XCTNSPredicateExpectation(predicate: advancing, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [playback], timeout: 20), .completed)
     }
 }

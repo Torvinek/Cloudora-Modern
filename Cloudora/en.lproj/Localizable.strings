@@ -236,3 +236,4 @@
 "playerSpeed" = "Speed";
 "playerContinue" = "Continue watching";
 "playerPlay" = "Play";
+"playerElapsed" = "Elapsed playback time";

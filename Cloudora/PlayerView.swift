@@ -22,6 +22,7 @@ final class PlaybackModel: ObservableObject {
     @Published private(set) var buffering = true
     @Published private(set) var airPlaying = false
     @Published private(set) var speed: Float = 1
+    @Published private(set) var elapsed = 0
     @Published private(set) var problem: String?
     private let workspace: Workspace
     private var loader: MediaRangeLoader?
@@ -47,6 +48,7 @@ final class PlaybackModel: ObservableObject {
         buffering = true
         started = false
         completed = false
+        elapsed = 0
         do {
             let item: AVPlayerItem
             switch selection.origin {
@@ -139,9 +141,15 @@ final class PlaybackModel: ObservableObject {
             let error = notice.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
             Task { @MainActor in self?.showProblem(error ?? MediaProblem.unavailable) }
         }
-        timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 5, preferredTimescale: 1),
-                                                       queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.savePosition(force: false) }
+        timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 1, preferredTimescale: 1),
+                                                       queue: .main) { [weak self] time in
+            Task { @MainActor in
+                let seconds = time.seconds
+                if seconds.isFinite, seconds >= 0, seconds < 1_000_000 {
+                    self?.elapsed = Int(seconds)
+                }
+                self?.savePosition(force: false)
+            }
         }
     }
 
@@ -210,6 +218,12 @@ struct PlayerView: View {
                     Spacer(minLength: 4)
                     if model.buffering && model.problem == nil {
                         ProgressView().accessibilityLabel("playerBuffering")
+                    }
+                    if model.problem == nil {
+                        Text(String(format: "%d:%02d", model.elapsed / 60, model.elapsed % 60))
+                            .font(.caption.monospacedDigit()).foregroundColor(.secondary)
+                            .accessibilityLabel("playerElapsed")
+                            .accessibilityIdentifier("player-time")
                     }
                     if model.airPlaying { Text("playerAirPlayActive").font(.caption) }
                     RoutePicker().frame(width: 44, height: 44)
