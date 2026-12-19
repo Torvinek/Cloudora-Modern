@@ -61,14 +61,14 @@ final class TextEditorModel: ObservableObject {
     }
 
     func save() async {
-        guard !busy, editable, dirty, let document = document, let revision = revision else { return }
+        guard !busy, editable, dirty, let document = document, revision != nil else { return }
         busy = true
         error = nil
         workspace.preparing += 1
         defer { busy = false; workspace.preparing -= 1 }
         do {
             let buffer = try document.bytes(for: text)
-            let next = try await workspace.api.saveText(buffer, at: request.entry.path, matching: revision,
+            let next = try await workspace.api.saveText(buffer, at: request.entry.path, matching: document,
                                                         wifiOnly: workspace.uploadWiFiOnly())
             self.document = try TextDocument(data: buffer, revision: next)
             self.revision = next

@@ -37,7 +37,7 @@ Obsługa ZIP używa [ZIPFoundation 0.9.21](https://github.com/weichsel/ZIPFounda
 
 W menu pliku wybierz **Otwórz w edytorze**. Dokument otwiera się w trybie odczytu. Polecenie **Włącz edycję** jest dostępne dla wersji z serwera z mocnym ETag. Menu zawiera też wyszukiwanie, zamianę, cofanie, ponawianie i zmianę rozmiaru czcionki. Tekst i kod są pokazywane jako tekst UTF-8, z limitem 512 KiB. Podświetlanie używa prostych reguł składni, bez uruchamiania kodu.
 
-Przy zapisie aplikacja wysyła If-Match. Jeśli plik zmienił się na serwerze, szkic pozostaje otwarty i można go skopiować. Gdy odpowiedź na zapis nie zawiera nowego mocnego ETag, otwórz plik ponownie przed następną edycją. Kopie offline są dostępne do odczytu.
+Przed zapisem aplikacja porównuje aktualne bajty i ETag z otwartą wersją, a potem wysyła If-Match. Jeśli wykryje zmianę, szkic pozostaje otwarty i można go skopiować. Serwer, który ponownie używa tego samego ETag, może nie wykryć zapisu wykonanego przez innego klienta między porównaniem a wysłaniem pliku. Gdy odpowiedź na zapis nie zawiera nowego mocnego ETag, otwórz plik ponownie przed następną edycją. Kopie offline są dostępne do odczytu.
 
 ## Budowanie i publikacja
 

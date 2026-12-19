@@ -243,9 +243,20 @@ struct Nextcloud {
         return try TextDocument(file: tmp, revision: revision)
     }
 
-    func saveText(_ content: Data, at path: String, matching revision: StrongETag,
+    func saveText(_ content: Data, at path: String, matching original: TextDocument,
                   wifiOnly: Bool) async throws -> StrongETag? {
         guard content.count <= TextDocument.maxBytes else { throw TextProblem.size }
+        guard let revision = original.revision else { throw TextProblem.readOnly }
+
+        // Some Nextcloud storage backends keep their validator for writes in the same second.
+        let current: TextDocument
+        do { current = try await openText(at: path) }
+        catch is TextProblem { throw TextProblem.conflict }
+        catch CloudError.http(404) { throw TextProblem.conflict }
+        guard current.revision == revision, current.hasBOM == original.hasBOM,
+              current.text.utf8.elementsEqual(original.text.utf8) else { throw TextProblem.conflict }
+        try Task.checkCancellation()
+
         var r = try request(Paths.file(root, path), "PUT")
         r.allowsCellularAccess = !wifiOnly
         r.setValue(revision.value, forHTTPHeaderField: "If-Match")
