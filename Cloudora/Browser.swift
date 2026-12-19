@@ -6,6 +6,7 @@ struct Browser: View {
     @AppStorage("fileGrid") private var grid = false
     @State private var selecting = false
     @State private var selected = Set<String>()
+    @State private var document: TextEditorRequest?
     @State private var archive: ArchiveRequest?
     @State private var details: Entry?
     @State private var edit: Edit?
@@ -26,6 +27,7 @@ struct Browser: View {
             catch { model.error = message(error) }
         }
         .sheet(isPresented: $gallery) { Gallery(model: model, folder: target) }
+        .sheet(item: $document) { TextEditorSheet(workspace: model, request: $0) }
         .sheet(item: $archive) { ArchiveSheet(workspace: model, request: $0) }
         .sheet(item: $details) { FileDetails(model: model, file: $0) }
         .sheet(item: $edit) { item in EditSheet(model: model, edit: item) }
@@ -182,6 +184,9 @@ struct Browser: View {
 
     @ViewBuilder private func actions(_ file: Entry) -> some View {
         Button("fileDetails") { details = file }
+        if !file.folder, let language = TextLanguage(name: file.name) {
+            Button("textOpen") { document = TextEditorRequest(entry: file, language: language, offline: model.offline) }
+        }
         if !file.folder && file.name.lowercased().hasSuffix(".zip") {
             Button("zipContents") { archive = .preview(file, offline: model.offline) }
         }

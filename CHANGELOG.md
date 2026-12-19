@@ -2,6 +2,9 @@
 
 ## Rozwój po 0.1.0
 
+- Dodano edytor UTF-8 z kolorowaniem składni, numerami wierszy, wyszukiwaniem i zamianą, cofaniem, wcięciami i podglądem offline.
+- Zapis do Nextcloud używa mocnego ETag i If-Match. Gdy serwer zgłosi konflikt, lokalny szkic pozostaje w edytorze.
+
 - Dodano tworzenie ZIP z plików i folderów, podgląd zawartości oraz rozpakowanie do nowego folderu na serwerze.
 - Pakowanie i rozpakowanie używa plików tymczasowych, obsługuje anulowanie i wykrywa kolizje nazw. Biblioteka ZIPFoundation 0.9.21 jest przypięta w Xcode i SwiftPM.
 

@@ -40,6 +40,17 @@ final class ServerTests: XCTestCase {
         XCTAssertEqual(rows.map(\.path), [path])
         try await provider.download(path, to: target, meter: nil)
         XCTAssertEqual(try Data(contentsOf: target), payload)
+        let opened = try await api.openText(at: path)
+        XCTAssertEqual(opened.text, "Cloudora integration")
+        let first = try XCTUnwrap(opened.revision)
+        _ = try await api.saveText(opened.bytes(for: "Autor A · żółć"), at: path, matching: first, wifiOnly: false)
+        do {
+            _ = try await api.saveText(opened.bytes(for: "Autor B"), at: path, matching: first, wifiOnly: false)
+            XCTFail("Stale If-Match must not overwrite the current document")
+        } catch TextProblem.conflict {}
+        let current = try await api.openText(at: path)
+        XCTAssertEqual(current.text, "Autor A · żółć")
+        XCTAssertNotEqual(current.revision, first)
         try await provider.perform(.copy(path, to: path + ".copy"))
         try await provider.perform(.move(path + ".copy", to: path + ".moved"))
         try await api.setFavorite(true, at: path)

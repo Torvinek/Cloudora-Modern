@@ -33,6 +33,12 @@ Limit wynosi 5 000 wpisów łącznie z katalogami pośrednimi, 32 poziomy oraz 2
 
 Obsługa ZIP używa [ZIPFoundation 0.9.21](https://github.com/weichsel/ZIPFoundation/releases/tag/0.9.21) na licencji MIT.
 
+## Edytor i podgląd kodu
+
+W menu pliku wybierz **Otwórz w edytorze**. Dokument otwiera się w trybie odczytu. Polecenie **Włącz edycję** jest dostępne dla wersji z serwera z mocnym ETag. Menu zawiera też wyszukiwanie, zamianę, cofanie, ponawianie i zmianę rozmiaru czcionki. Tekst i kod są pokazywane jako tekst UTF-8, z limitem 512 KiB. Podświetlanie używa prostych reguł składni, bez uruchamiania kodu.
+
+Przy zapisie aplikacja wysyła If-Match. Jeśli plik zmienił się na serwerze, szkic pozostaje otwarty i można go skopiować. Gdy odpowiedź na zapis nie zawiera nowego mocnego ETag, otwórz plik ponownie przed następną edycją. Kopie offline są dostępne do odczytu.
+
 ## Budowanie i publikacja
 
 Otwórz istniejący Cloudora.xcodeproj w Xcode 16 lub skorzystaj z workflow Cloudora iOS. W Actions pobierz artefakt Cloudora-Modern-unsigned i rozpakuj ZIP. Tag v0.1.0-alpha publikuje prerelease po przejściu testów i walidacji binarium. Numer marketingowy w Info.plist ma format Apple 0.1.0. Numer kompilacji odróżnia kolejne paczki. Tag oraz nazwa IPA opisują kanał alpha.

@@ -81,6 +81,31 @@ struct LoginFlow: Codable {
 
 }
 
+#if !canImport(FoundationNetworking)
+private final class TextDownloadLimit: RedirectPolicy, URLSessionDownloadDelegate, @unchecked Sendable {
+    private let lock = NSLock()
+    private var exceeded = false
+
+    var didExceed: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return exceeded
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
+                    totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        let limit = Int64(TextDocument.maxBytes)
+        guard totalBytesWritten > limit || totalBytesExpectedToWrite > limit else { return }
+        lock.lock()
+        exceeded = true
+        lock.unlock()
+        downloadTask.cancel()
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {}
+}
+#endif
+
 private struct OCS<T: Decodable>: Decodable {
     struct Body: Decodable {
         struct Meta: Decodable { let statuscode: Int }
@@ -199,6 +224,36 @@ struct Nextcloud {
         try HTTP.check(response)
         try Task.checkCancellation()
         try FileManager.default.moveItem(at: tmp, to: file)
+    }
+
+    func openText(at path: String) async throws -> TextDocument {
+        var request = try request(Paths.file(root, path), "GET")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        #if canImport(FoundationNetworking)
+        let (tmp, response) = try await HTTP.session.download(for: request)
+        #else
+        let limit = TextDownloadLimit()
+        let (tmp, response): (URL, URLResponse)
+        do { (tmp, response) = try await HTTP.session.download(for: request, delegate: limit) }
+        catch { if limit.didExceed { throw TextProblem.size }; throw error }
+        #endif
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        guard try HTTP.check(response) == 200 else { throw CloudError.response }
+        let revision = StrongETag((response as? HTTPURLResponse)?.value(forHTTPHeaderField: "ETag"))
+        return try TextDocument(file: tmp, revision: revision)
+    }
+
+    func saveText(_ content: Data, at path: String, matching revision: StrongETag,
+                  wifiOnly: Bool) async throws -> StrongETag? {
+        guard content.count <= TextDocument.maxBytes else { throw TextProblem.size }
+        var r = try request(Paths.file(root, path), "PUT")
+        r.allowsCellularAccess = !wifiOnly
+        r.setValue(revision.value, forHTTPHeaderField: "If-Match")
+        r.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+        let (_, response) = try await HTTP.session.upload(for: r, from: content)
+        do { try HTTP.check(response) }
+        catch CloudError.http(412) { throw TextProblem.conflict }
+        return StrongETag((response as? HTTPURLResponse)?.value(forHTTPHeaderField: "ETag"))
     }
 
     func thumbnail(_ path: String) async throws -> Data {
