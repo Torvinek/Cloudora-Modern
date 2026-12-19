@@ -42,12 +42,7 @@ final class BrowserReturnTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 15))
         app.buttons["Close"].tap()
         app.buttons["tab-settings"].tap()
-        let sky = app.buttons["theme-choice-sky"]
-        for _ in 0..<4 {
-            if sky.isHittable { break }
-            app.swipeUp()
-        }
-        XCTAssertTrue(sky.isHittable)
+        let sky = revealSkyTheme(in: app)
         sky.tap()
         XCTAssertTrue(sky.isSelected)
         let diagnostics = app.buttons["server-diagnostics"]
@@ -94,12 +89,7 @@ final class BrowserReturnTests: XCTestCase {
         let settings = app.buttons["tab-settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 15))
         settings.tap()
-        for _ in 0..<4 {
-            if sky.isHittable { break }
-            app.swipeUp()
-        }
-        XCTAssertTrue(sky.isHittable)
-        XCTAssertTrue(sky.isSelected)
+        XCTAssertTrue(revealSkyTheme(in: app).isSelected)
         app.buttons["tab-files"].tap()
         let audio = app.staticTexts["sample.wav"]
         XCTAssertTrue(audio.waitForExistence(timeout: 20))
@@ -112,6 +102,19 @@ final class BrowserReturnTests: XCTestCase {
         }
         let playback = XCTNSPredicateExpectation(predicate: advancing, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [playback], timeout: 20), .completed)
+    }
+
+    private func revealSkyTheme(in app: XCUIApplication) -> XCUIElement {
+        let sky = app.buttons["theme-choice-sky"]
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.74))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.50))
+        for _ in 0..<4 {
+            if sky.exists && sky.isHittable { break }
+            start.press(forDuration: 0.08, thenDragTo: end)
+        }
+        // A button in a lazy Form may appear a moment after scrolling ends.
+        XCTAssertTrue(sky.waitForExistence(timeout: 8))
+        return sky
     }
 
     private func tapPIN(_ pin: String, app: XCUIApplication) {
