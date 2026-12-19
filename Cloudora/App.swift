@@ -199,7 +199,7 @@ struct Home: View {
         .navigationViewStyle(.stack)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             HStack(spacing: 0) {
-                ForEach(SectionID.allCases, id: \.self) { tab in
+                ForEach(model.availableSections, id: \.self) { tab in
                     Button { model.navigate(tab) } label: {
                         VStack(spacing: 5) {
                             Image(systemName: tab.symbol).font(.system(size: 19, weight: .semibold)).frame(height: 23)

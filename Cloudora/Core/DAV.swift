@@ -6,7 +6,8 @@ import FoundationXML
 enum DAV {
     static let props = """
     <d:prop><d:resourcetype/><d:getcontenttype/><d:getcontentlength/>
-    <d:getlastmodified/><d:getetag/><oc:favorite/></d:prop>
+    <d:getlastmodified/><d:getetag/><oc:favorite/><d:creationdate/>
+    <oc:owner-display-name/><oc:fileid/><oc:permissions/><oc:checksums/></d:prop>
     """
     static let namespaces = #"xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns""#
     static let list = "<d:propfind \(namespaces)>\(props)</d:propfind>"
@@ -105,8 +106,17 @@ final class MultiStatus: NSObject, XMLParserDelegate {
                     size: Int64(values["getcontentlength"] ?? "") ?? 0,
                     mime: values["getcontenttype"] ?? "",
                     modified: values["getlastmodified"].flatMap { dates.date(from: $0) },
-                    favorite: values["favorite"] == "1", etag: values["getetag"] ?? ""))
+                    favorite: values["favorite"] == "1", etag: values["getetag"] ?? "",
+                    details: Entry.Details(
+                        created: values["creationdate"].flatMap { ISO8601DateFormatter().date(from: $0) ?? dates.date(from: $0) },
+                        owner: values["owner-display-name"].flatMap { $0.isEmpty ? nil : $0 },
+                        fileID: values["fileid"].flatMap { $0.isEmpty ? nil : $0 },
+                        permissions: values["permissions"].flatMap { $0.isEmpty ? nil : $0 },
+                        checksums: values["checksum"]?.split(whereSeparator: \.isWhitespace).map(String.init))))
+
             } catch { failure = error }
+        case "checksum" where inProps && !value.isEmpty:
+            pending["checksum"] = [pending["checksum"], value].compactMap { $0 }.joined(separator: " ")
         default: if inProps { pending[name] = value }
         }
         text = ""

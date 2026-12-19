@@ -97,6 +97,7 @@ struct Presentation: Identifiable {
 @MainActor
 final class Workspace: ObservableObject {
     let api: Nextcloud
+    let provider: any StorageProvider
     let store: LocalStore
     @Published var section = SectionID.files
     @Published var path = ""
@@ -125,7 +126,9 @@ final class Workspace: ObservableObject {
     private var activeID: UUID?
 
     init(_ account: Account) {
-        api = Nextcloud(account: account)
+        let nextcloud = Nextcloud(account: account)
+        api = nextcloud
+        provider = nextcloud
         store = LocalStore(owner: account.id)
         network.start(queue: DispatchQueue(label: "pl.torvin.cloudora.connectivity"))
         store.cleanTemp()
@@ -134,6 +137,16 @@ final class Workspace: ObservableObject {
 
     deinit { network.cancel() }
 
+    var availableSections: [SectionID] {
+        SectionID.allCases.filter { section in
+            switch section {
+            case .photos: return provider.capabilities.contains(.photos)
+            case .favorites: return provider.capabilities.contains(.favorites)
+            default: return true
+            }
+        }
+    }
+
     func diagnose() async {
         checking = true
         defer { checking = false }
@@ -141,7 +154,7 @@ final class Workspace: ObservableObject {
             diagnostics = "OCS…"
             let version = try await api.serverVersion()
             diagnostics = "Nextcloud " + version + " · WebDAV…"
-            _ = try await api.list(.folder(""))
+            _ = try await provider.children(at: "")
             diagnostics = "Nextcloud " + version + " · OCS ✓ · WebDAV ✓"
         } catch { diagnostics += " · " + message(error) }
     }
@@ -189,18 +202,17 @@ final class Workspace: ObservableObject {
         }
         if offline { entries = saved; return }
         do {
-            let listing: Nextcloud.Listing
+            let rows: [Entry]
             switch section {
             case .settings:
                 let profile = try await api.profile()
                 if ticket == generation { quota = profile.quota }
                 return
             case .transfers: return
-            case .files: listing = .folder(path)
-            case .photos: listing = .photos(limit)
-            case .favorites: listing = .favorites
+            case .files: rows = try await provider.children(at: path)
+            case .photos: rows = try await api.list(.photos(limit))
+            case .favorites: rows = try await api.list(.favorites)
             }
-            let rows = try await api.list(listing)
             guard ticket == generation else { return }
             entries = rows
         } catch {
@@ -208,19 +220,29 @@ final class Workspace: ObservableObject {
         }
     }
 
-    func change(_ method: String, _ target: String, destination: String? = nil, star: Bool? = nil) {
+    func change(_ mutation: StorageMutation) {
+        mutate { try await self.provider.perform(mutation) }
+    }
+
+    func toggleFavorite(_ item: Entry) {
+        guard provider.capabilities.contains(.favorites) else { return }
+        mutate { try await self.api.setFavorite(!item.favorite, at: item.path) }
+    }
+
+    private func mutate(_ operation: @escaping () async throws -> Void) {
         guard !changing else { return }
         changing = true
         Task {
             defer { changing = false }
             do {
-                try await api.change(method, path: target, destination: destination, star: star)
+                try await operation()
                 await refresh()
             } catch { self.error = message(error) }
         }
     }
 
     func share(_ item: Entry) {
+        guard !changing, provider.capabilities.contains(.publicLinks) else { return }
         changing = true
         Task {
             defer { changing = false }
@@ -229,6 +251,26 @@ final class Workspace: ObservableObject {
                 presentation = Presentation(content: .link(url))
             } catch { self.error = message(error) }
         }
+    }
+
+    func checksum(_ item: Entry, algorithm: FileChecksum) async throws -> String {
+        preparing += 1
+        defer { preparing -= 1 }
+        let url: URL
+        let isTemporary = !offline
+        if isTemporary {
+            url = try store.stage(item.name)
+        } else {
+            url = store.file(item)
+        }
+        defer {
+            if isTemporary { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        }
+        if isTemporary { try await provider.download(item.path, to: url, meter: nil) }
+        let worker = Task.detached(priority: .utility) { try algorithm.digest(of: url) }
+        return try await withTaskCancellationHandler(operation: {
+            try await worker.value
+        }, onCancel: { worker.cancel() })
     }
 
     func removeSaved(_ item: Entry) {
@@ -282,13 +324,13 @@ final class Workspace: ObservableObject {
                 case .upload(let src):
                     let wifiOnly = UserDefaults.standard.bool(forKey: "wifiOnly")
                     if wifiOnly && !network.currentPath.usesInterfaceType(.wifi) { throw CloudError.wifi }
-                    try await api.upload(src, to: next.path, wifiOnly: wifiOnly, meter: meter)
+                    try await provider.upload(src, to: next.path, wifiOnly: wifiOnly, meter: meter)
                     try? FileManager.default.removeItem(at: src)
                     update(next.id, .done)
                     if !transfers.contains(where: { $0.isUpload && $0.pending }) { await refresh() }
                 case .keep(let file), .preview(let file), .download(let file):
                     let url = try store.stage(file.name)
-                    try await api.download(file.path, to: url, meter: meter)
+                    try await provider.download(file.path, to: url, meter: meter)
                     switch next.kind {
                     case .keep:
                         try store.save(url, entry: file)

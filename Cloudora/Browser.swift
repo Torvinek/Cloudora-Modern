@@ -6,6 +6,7 @@ struct Browser: View {
     @AppStorage("fileGrid") private var grid = false
     @State private var selecting = false
     @State private var selected = Set<String>()
+    @State private var details: Entry?
     @State private var edit: Edit?
     @State private var deletion: Entry?
     @State private var sharing: Entry?
@@ -24,9 +25,10 @@ struct Browser: View {
             catch { model.error = message(error) }
         }
         .sheet(isPresented: $gallery) { Gallery(model: model, folder: target) }
+        .sheet(item: $details) { FileDetails(model: model, file: $0) }
         .sheet(item: $edit) { item in EditSheet(model: model, edit: item) }
         .confirmationDialog("deleteConfirm", isPresented: shown($deletion), titleVisibility: .visible, presenting: deletion) { file in
-            Button(role: .destructive) { model.change("DELETE", file.path) } label: { Text(file.name) }
+            Button(role: .destructive) { model.change(.delete(file.path)) } label: { Text(file.name) }
         }
         .confirmationDialog("shareConfirm", isPresented: shown($sharing), titleVisibility: .visible, presenting: sharing) { file in
             Button("createLink") { model.share(file) }
@@ -169,18 +171,19 @@ struct Browser: View {
     }
 
     @ViewBuilder private func actions(_ file: Entry) -> some View {
+        Button("fileDetails") { details = file }
         if model.offline {
             Button("export") { model.presentation = Presentation(content: .export(model.store.file(file))) }
             Button("forget", role: .destructive) { model.removeSaved(file) }
         } else {
-            Button(file.favorite ? tr("unstar") : tr("star")) {
-                model.change("PROPPATCH", file.path, star: !file.favorite)
+            if model.provider.capabilities.contains(.favorites) {
+                Button(file.favorite ? tr("unstar") : tr("star")) { model.toggleFavorite(file) }
             }
             if !file.folder {
                 Button("download") { model.enqueue(.download(file), file.path) }
                 Button("keep") { model.enqueue(.keep(file), file.path) }
             }
-            Button("share") { sharing = file }
+            if model.provider.capabilities.contains(.publicLinks) { Button("share") { sharing = file } }
             Button("rename") { edit = Edit(action: .rename, file: file) }
             Button("copy") { edit = Edit(action: .copy, file: file) }
             Button("move") { edit = Edit(action: .move, file: file) }
@@ -254,8 +257,8 @@ struct EditSheet: View {
                             if let file = edit.file {
                                 let dest = (choosing ? folder : file.parent) + "/" + name
                                 guard dest != file.path else { throw CloudError.name }
-                                model.change(edit.action == .copy ? "COPY" : "MOVE", file.path, destination: dest)
-                            } else { model.change("MKCOL", model.path + "/" + name) }
+                                model.change(edit.action == .copy ? .copy(file.path, to: dest) : .move(file.path, to: dest))
+                            } else { model.change(.createFolder(model.path + "/" + name)) }
                             dismiss()
                         } catch { problem = message(error) }
                     }.disabled(name.isEmpty || (choosing && !ready))
@@ -266,7 +269,7 @@ struct EditSheet: View {
                 guard choosing else { return }
                 ready = false; problem = nil; folders = []
                 do {
-                    let all = try await model.api.list(.folder(folder))
+                    let all = try await model.provider.children(at: folder)
                     try Task.checkCancellation()
                     folders = all.filter { $0.folder && $0.path != edit.file?.path }
                     ready = true

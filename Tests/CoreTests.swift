@@ -28,6 +28,8 @@ final class CoreTests: XCTestCase {
         <d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">
         <d:response><d:href>\(root.path)/Album%201/</d:href>
         <d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype><oc:favorite>1</oc:favorite>
+        <d:creationdate>2025-01-02T03:04:05Z</d:creationdate>
+        <oc:fileid>42</oc:fileid><oc:checksums><oc:checksum>SHA1:abc</oc:checksum><oc:checksum>MD5:def</oc:checksum></oc:checksums>
         </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
         <d:propstat><d:prop><oc:favorite/></d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat>
         </d:response></d:multistatus>
@@ -37,6 +39,10 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(rows.map(\.path), ["/Album 1"])
         XCTAssertTrue(try XCTUnwrap(rows.first).favorite)
         XCTAssertTrue(try XCTUnwrap(rows.first).folder)
+        XCTAssertEqual(rows.first?.details?.fileID, "42")
+        XCTAssertEqual(rows.first?.details?.checksums, ["SHA1:abc", "MD5:def"])
+        XCTAssertNotNil(rows.first?.details?.created)
+        XCTAssertNil(rows.first?.details?.owner)
         XCTAssertThrowsError(try MultiStatus(root: root, writing: true).read(data))
         XCTAssertThrowsError(try MultiStatus(root: root).read(Data("<html/>".utf8)))
     }

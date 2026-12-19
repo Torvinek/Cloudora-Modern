@@ -63,6 +63,14 @@ struct Entry: Identifiable, Codable, Hashable {
     let modified: Date?
     let favorite: Bool
     let etag: String
+    struct Details: Codable, Hashable {
+        let created: Date?
+        let owner: String?
+        let fileID: String?
+        let permissions: String?
+        let checksums: [String]?
+    }
+    var details: Details? = nil
     var id: String { path }
     var name: String { path.split(separator: "/").last.map(String.init) ?? "" }
     var parent: String { String(path.dropLast(name.count + 1)) }
