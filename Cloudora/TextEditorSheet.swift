@@ -175,7 +175,7 @@ struct TextEditorSheet: View {
 
     @ToolbarContentBuilder private var tools: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button("zipClose") {
+            Button("textClose") {
                 if model.dirty { confirmDiscard = true } else { dismiss() }
             }.disabled(model.busy)
         }

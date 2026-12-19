@@ -50,8 +50,16 @@ final class CodeEditorControls: ObservableObject {
         let retained = (editor.text ?? "").utf8.count - removed
         let available = TextDocument.maxBytes - retained
         guard available >= 0, replacement.utf8.count <= available / matches.count else { throw TextProblem.size }
-        let result = NSMutableString(string: value as String)
-        for match in matches.reversed() { result.replaceCharacters(in: match, with: replacement) }
+        let result = NSMutableString(capacity: retained + replacement.utf8.count * matches.count)
+        var offset = 0
+        for match in matches {
+            if match.location > offset {
+                result.append(value.substring(with: NSRange(location: offset, length: match.location - offset)))
+            }
+            result.append(replacement)
+            offset = NSMaxRange(match)
+        }
+        if offset < value.length { result.append(value.substring(from: offset)) }
         let selection = NSRange(location: matches[0].location + replacement.utf16.count, length: 0)
         Self.apply(result as String, selection: selection, to: editor)
         lastMatch = nil

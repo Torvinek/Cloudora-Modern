@@ -69,7 +69,7 @@ enum TextSyntax {
     private static func grammar(_ language: TextLanguage) -> [Rule] {
         let quotes = #"\"(?:\\[^\r\n]|[^\"\\\r\n])*\"|'(?:\\[^\r\n]|[^'\\\r\n])*'"#
         let number = #"\b(?:0x[0-9A-Fa-f]+|\d+(?:\.\d+)?)\b"#
-        let slashComment = #"//[^\r\n]*|/\*[\s\S]*?\*/"#
+        let slashComment = #"//[^\r\n]*|/\*[\s\S]*?(?:\*/|\z)"#
         let hashComment = #"#[^\r\n]*"#
         switch language {
         case .plain: return []
@@ -79,10 +79,10 @@ enum TextSyntax {
             return [(.comment, hashComment + #"|^[ \t]*;[^\r\n]*"#), (.string, quotes),
                     (.markup, #"^[ \t]*[A-Za-z0-9_.-]+[ \t]*[:=]|^\[[^\]\r\n]+\]"#), (.number, number)]
         case .xml, .html:
-            return [(.comment, #"<!--[\s\S]*?-->"#), (.string, quotes),
+            return [(.comment, #"<!--[\s\S]*?(?:-->|\z)"#), (.string, quotes),
                     (.markup, #"</?[A-Za-z_][A-Za-z0-9_.:-]*|/?>|&[A-Za-z0-9#]+;"#)]
         case .css:
-            return [(.comment, #"/\*[\s\S]*?\*/"#), (.string, quotes),
+            return [(.comment, #"/\*[\s\S]*?(?:\*/|\z)"#), (.string, quotes),
                     (.markup, #"[-A-Za-z]+(?=\s*:)|#[0-9A-Fa-f]{3,8}\b|@[A-Za-z-]+"#), (.number, number)]
         case .javascript, .swift:
             return [(.comment, slashComment), (.string, quotes),
@@ -93,7 +93,7 @@ enum TextSyntax {
                     (.keyword, #"\b(?:def|class|import|from|return|yield|if|elif|else|for|while|try|except|finally|raise|with|as|lambda|None|True|False|then|fi|do|done|case|esac|export|local|function|in)\b"#),
                     (.number, number)]
         case .markdown:
-            return [(.comment, #"<!--[\s\S]*?-->"#),
+            return [(.comment, #"<!--[\s\S]*?(?:-->|\z)"#),
                     (.markup, #"^[ \t]{0,3}#{1,6}[ \t][^\r\n]*|\[[^\]\r\n]+\]\([^\)\r\n]*\)|\*\*[^\r\n*]+\*\*"#),
                     (.string, "\\x60[^\\x60\\r\\n]+\\x60")]
         case .log:
