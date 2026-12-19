@@ -17,3 +17,22 @@ enum PinCode {
         return 30 * min(10, failures - 4)
     }
 }
+
+struct PinPromptState {
+    private(set) var offersPIN = true
+    private var automaticAttempted = false
+
+    mutating func beginLock(enrolled: Bool) {
+        offersPIN = !enrolled
+        automaticAttempted = false
+    }
+
+    mutating func claimAutomaticAttempt() -> Bool {
+        guard !offersPIN, !automaticAttempted else { return false }
+        automaticAttempted = true
+        return true
+    }
+
+    mutating func deferAutomaticAttempt() { automaticAttempted = false }
+    mutating func revealPIN() { offersPIN = true }
+}

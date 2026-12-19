@@ -237,3 +237,7 @@
 "playerContinue" = "Continue watching";
 "playerPlay" = "Play";
 "playerElapsed" = "Elapsed playback time";
+"pinBiometricWaiting" = "Confirm access with Touch ID or Face ID.";
+"pinBiometricsFallback" = "Biometric verification did not complete. Use your Cloudora PIN.";
+"pinEnterHint" = "Enter your six-digit Cloudora PIN.";
+"pinBiometricsRetry" = "Try Touch ID or Face ID again";

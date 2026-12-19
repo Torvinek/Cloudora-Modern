@@ -2,6 +2,8 @@
 
 ## 0.1.5-alpha
 
+- Odświeżono ekran blokady Cloudory. Przy włączonej biometrii systemowy monit pojawia się automatycznie, a pole PIN po nieudanej lub anulowanej próbie.
+
 - Dodano Cloudora Player z natywnymi kontrolkami, odtwarzaniem plików lokalnych i strumieniowaniem plików z Nextcloud po HTTPS.
 - Dodano wybór prędkości, wybór wyjścia AirPlay, zapisywanie pozycji i sekcję Kontynuuj oglądanie.
 - Jeśli serwer lub format nie pozwala na strumieniowanie, z menu Playera można pobrać plik albo otworzyć go w innej aplikacji.

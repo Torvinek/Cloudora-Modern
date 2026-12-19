@@ -22,6 +22,7 @@ final class AppPinLock: ObservableObject {
     @Published private(set) var hasBiometrics = false
     @Published private(set) var authenticating = false
     @Published private(set) var problem: String?
+    @Published private(set) var prompt = PinPromptState()
     private var record: Record?
     private var failedToLoad = false
     private var covers = [ObjectIdentifier: Cover]()
@@ -34,12 +35,18 @@ final class AppPinLock: ObservableObject {
             if enabled || failedToLoad { cover(maskOnly: !locked) }
         case .background:
             if enabled || failedToLoad {
-                locked = true
+                if !locked {
+                    locked = true
+                    prompt.beginLock(enrolled: hasBiometrics)
+                    problem = nil
+                }
                 cover(maskOnly: false)
             }
         case .active:
-            if locked || failedToLoad { cover(maskOnly: false) }
-            else { uncover() }
+            if locked || failedToLoad {
+                cover(maskOnly: false)
+                startAutomaticBiometrics()
+            } else { uncover() }
         @unknown default: break
         }
     }
@@ -51,6 +58,7 @@ final class AppPinLock: ObservableObject {
             hasBiometrics = record?.biometricState != nil
             failedToLoad = false
             locked = enabled
+            prompt.beginLock(enrolled: enabled && hasBiometrics)
             showContent = !enabled
             problem = nil
         } catch {
@@ -98,15 +106,29 @@ final class AppPinLock: ObservableObject {
     }
 
     func unlock(_ pin: String) {
+        guard locked && prompt.offersPIN && !authenticating else { return }
         do {
             try verify(pin)
             completeUnlock()
         } catch { problem = (error as? PinFailure)?.errorDescription ?? message(error) }
     }
 
+    private func startAutomaticBiometrics() {
+        guard locked, !failedToLoad, hasBiometrics, !authenticating, prompt.claimAutomaticAttempt() else { return }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 230_000_000)
+            guard locked, UIApplication.shared.applicationState == .active else {
+                if locked { prompt.deferAutomaticAttempt() }
+                return
+            }
+            await unlockBiometrically()
+        }
+    }
+
     func unlockBiometrically() async {
-        guard !authenticating, let enrolled = record?.biometricState else { return }
+        guard locked, !authenticating, let enrolled = record?.biometricState else { return }
         authenticating = true
+        problem = nil
         defer { authenticating = false }
         let context = LAContext()
         context.localizedFallbackTitle = ""
@@ -123,12 +145,15 @@ final class AppPinLock: ObservableObject {
                 try persist(current)
             }
             completeUnlock()
-        } catch { problem = tr("pinBiometricsUnavailable") }
+        } catch {
+            prompt.revealPIN()
+            problem = tr("pinBiometricsFallback")
+        }
     }
 
     func retryKeychain() {
         restore()
-        if locked { cover(maskOnly: false) }
+        if locked { cover(maskOnly: false); startAutomaticBiometrics() }
         else { uncover() }
     }
 
@@ -222,33 +247,79 @@ private struct PinCover: View {
     let maskOnly: Bool
     let keychain: Bool
     @State private var pin = ""
+    @FocusState private var pinFocused: Bool
 
     var body: some View {
-        VStack(spacing: 18) {
-            Image("Mark").resizable().frame(width: 68, height: 68)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-            if !maskOnly {
-                Text("pinUnlockTitle").font(.title2.bold())
-                if let problem = lock.problem { Text(problem).font(.footnote).foregroundColor(.secondary) }
-                if keychain {
-                    Button("retry") { lock.retryKeychain() }
-                } else {
-                    SecureField("pinCode", text: $pin)
-                        .keyboardType(.numberPad).textContentType(nil)
-                        .accessibilityIdentifier("app-pin-unlock")
-                        .onChange(of: pin) { pin = PinCode.digits($0) }
-                        .textFieldStyle(.roundedBorder)
-                    Button("pinUnlock") { lock.unlock(pin); pin = "" }
-                        .buttonStyle(.borderedProminent).disabled(pin.count != 6)
-                    if lock.hasBiometrics {
-                        Button("pinBiometrics") { Task { await lock.unlockBiometrically() } }
-                            .disabled(lock.authenticating)
-                    }
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: 22) {
+                    Image("Mark").resizable().frame(width: 76, height: 76)
+                        .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+                        .shadow(color: Color.iris.opacity(0.25), radius: 24, y: 7)
+                        .accessibilityHidden(true)
+                    if !maskOnly { unlockControls }
                 }
+                .frame(maxWidth: 350)
+                .padding(24)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
-        }.frame(maxWidth: 340).padding(24)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.canvas.ignoresSafeArea()).tint(.iris)
+        }
+        .background {
+            ZStack {
+                Color.canvas
+                LinearGradient(colors: [.iris.opacity(0.20), .sky.opacity(0.08), .clear],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+            }.ignoresSafeArea()
+        }
+        .tint(.iris)
+    }
+
+    private var unlockControls: some View {
+        VStack(spacing: 12) {
+            Text("pinUnlockTitle")
+                .font(.system(.title2, design: .rounded).bold())
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            if let problem = lock.problem {
+                Text(problem).font(.footnote).foregroundColor(.secondary).multilineTextAlignment(.center)
+            }
+            if keychain {
+                Button("retry") { lock.retryKeychain() }.buttonStyle(.borderedProminent)
+            } else if lock.prompt.offersPIN {
+                pinCard
+            } else {
+                VStack(spacing: 12) {
+                    Image(systemName: "lock.shield.fill").font(.title2).foregroundColor(.iris)
+                    ProgressView().accessibilityLabel("pinBiometricWaiting")
+                    Text("pinBiometricWaiting").font(.subheadline).foregroundColor(.secondary)
+                }.frame(maxWidth: .infinity).padding(.vertical, 22)
+            }
+        }
+    }
+
+    private var pinCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("pinEnterHint").font(.subheadline).foregroundColor(.secondary)
+            SecureField("pinCode", text: $pin)
+                .keyboardType(.numberPad).textContentType(nil).focused($pinFocused)
+                .accessibilityIdentifier("app-pin-unlock")
+                .onChange(of: pin) { pin = PinCode.digits($0) }
+                .font(.system(.title3, design: .monospaced))
+                .textFieldStyle(.roundedBorder)
+            Button {
+                lock.unlock(pin)
+                pin = ""
+            } label: {
+                Label("pinUnlock", systemImage: "lock.open").frame(maxWidth: .infinity)
+            }.buttonStyle(.borderedProminent).disabled(pin.count != 6 || lock.authenticating)
+            if lock.hasBiometrics {
+                Button("pinBiometricsRetry") { Task { await lock.unlockBiometrically() } }
+                    .frame(maxWidth: .infinity)
+                    .disabled(lock.authenticating)
+            }
+        }
+        .padding(18)
+        .background(Color.panel, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 

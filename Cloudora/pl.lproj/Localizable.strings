@@ -237,3 +237,7 @@
 "playerContinue" = "Kontynuuj oglądanie";
 "playerPlay" = "Odtwórz";
 "playerElapsed" = "Czas odtwarzania";
+"pinBiometricWaiting" = "Potwierdź dostęp przez Touch ID lub Face ID.";
+"pinBiometricsFallback" = "Nie udało się potwierdzić biometrii. Użyj PIN-u Cloudory.";
+"pinEnterHint" = "Wpisz 6-cyfrowy PIN Cloudory.";
+"pinBiometricsRetry" = "Ponów Touch ID lub Face ID";

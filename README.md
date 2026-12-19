@@ -49,7 +49,7 @@ Menu pliku zawiera **Historię wersji**, jeśli konto ma dostęp do wersjonowani
 
 W menu **+** w Plikach wybierz **Skaner dokumentów**. Zeskanuj dokument lub dodaj zdjęcia. Strony można kadrować, obracać i przestawiać. PDF można wyeksportować przez systemowy arkusz lub dodać do kolejki transferów. Limit dokumentu to 24 strony.
 
-W Ustawieniach znajdziesz domyślną jakość PDF, układ listy lub siatki, sortowanie, miniatury i blokadę PIN. PIN Cloudory ma sześć cyfr i nie zmienia danych logowania do Nextcloud. Touch ID lub Face ID można włączyć dodatkowo. Blokada włącza się po przejściu Cloudory w tło.
+W Ustawieniach znajdziesz domyślną jakość PDF, układ listy lub siatki, sortowanie, miniatury i blokadę PIN. PIN Cloudory ma sześć cyfr i nie zmienia danych logowania do Nextcloud. Touch ID lub Face ID można włączyć dodatkowo. Wtedy systemowy monit pojawia się od razu po otwarciu zablokowanej aplikacji. Pole PIN jest dostępne po nieudanej lub anulowanej próbie. Blokada włącza się po przejściu Cloudory w tło.
 
 ## Wspólna kolejka
 

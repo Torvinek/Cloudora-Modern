@@ -6,6 +6,24 @@ import XCTest
 @testable import Cloudora
 
 final class ScanAndPinTests: XCTestCase {
+    func testBiometricsAreOfferedOnceThenPIN() {
+        var prompt = PinPromptState()
+        prompt.beginLock(enrolled: true)
+        XCTAssertFalse(prompt.offersPIN)
+        XCTAssertTrue(prompt.claimAutomaticAttempt())
+        XCTAssertFalse(prompt.claimAutomaticAttempt())
+        prompt.revealPIN()
+        XCTAssertTrue(prompt.offersPIN)
+        XCTAssertFalse(prompt.claimAutomaticAttempt())
+        prompt.beginLock(enrolled: false)
+        XCTAssertTrue(prompt.offersPIN)
+        XCTAssertFalse(prompt.claimAutomaticAttempt())
+        prompt.beginLock(enrolled: true)
+        XCTAssertTrue(prompt.claimAutomaticAttempt())
+        prompt.deferAutomaticAttempt()
+        XCTAssertTrue(prompt.claimAutomaticAttempt())
+    }
+
     func testPinFormattingAndRetryLimits() {
         XCTAssertEqual(PinCode.digits("000 123x456"), "000123")
         XCTAssertTrue(PinCode.valid("000123"))
