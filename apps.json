@@ -14,6 +14,16 @@
       "tintColor": "6366F1",
       "versions": [
         {
+          "version": "0.1.8",
+          "marketingVersion": "0.1.8-alpha",
+          "buildVersion": "74",
+          "date": "2026-12-19T22:45:08Z",
+          "size": 1603825,
+          "minOSVersion": "15.0",
+          "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.8-alpha/Cloudora-0.1.8-alpha.ipa",
+          "localizedDescription": "Cloudora Modern 0.1.8-alpha dodaje sześć motywów z podglądem w Ustawieniach. Indigo, Błękit, Mięta, Ametyst, Koral i Bursztyn można łączyć z jasnym, ciemnym i systemowym wyglądem. Wybrany motyw obejmuje także ekran PIN. Wersja zawiera klawiaturę PIN oraz poprawne wyświetlanie limitu Nextcloud. IPA ARM64 dla iOS 15+."
+        },
+        {
           "version": "0.1.6",
           "marketingVersion": "0.1.6-alpha",
           "buildVersion": "64",
@@ -101,11 +111,11 @@
           "NSLocalNetworkUsageDescription": "Connect to your Nextcloud server on the local network."
         }
       },
-      "version": "0.1.6",
-      "versionDate": "2026-12-19T22:22:28Z",
-      "versionDescription": "Poprawiono ekran ustawiania PIN-u i Face ID lub Touch ID. Dolny pasek jest ukryty podczas konfiguracji PIN-u. Aplikacja wyjaśnia kolejność ustawień i pokazuje dokładniejsze komunikaty iOS o dostępności biometrii. Niepodpisany IPA dla iOS 15+ i ARM64.",
-      "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.6-alpha/Cloudora-0.1.6-alpha.ipa",
-      "size": 1558716
+      "version": "0.1.8",
+      "versionDate": "2026-12-19T22:45:08Z",
+      "versionDescription": "Cloudora Modern 0.1.8-alpha dodaje sześć motywów z podglądem w Ustawieniach. Indigo, Błękit, Mięta, Ametyst, Koral i Bursztyn można łączyć z jasnym, ciemnym i systemowym wyglądem. Wybrany motyw obejmuje także ekran PIN. Wersja zawiera klawiaturę PIN oraz poprawne wyświetlanie limitu Nextcloud. IPA ARM64 dla iOS 15+.",
+      "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.8-alpha/Cloudora-0.1.8-alpha.ipa",
+      "size": 1603825
     }
   ],
   "news": [],
