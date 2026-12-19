@@ -17,7 +17,7 @@ from pathlib import Path
 folder = Path("build/shots")
 for test in json.loads((folder/"manifest.json").read_text()):
     for item in test["attachments"]:
-        for key in ("login", "lock"):
+        for key in ("login", "lock", "pin"):
             if f"Cloudora-{key}" in item["suggestedHumanReadableName"]:
                 shutil.copyfile(folder/item["exportedFileName"], f"repository/screenshots/{key}.png")
 PY

@@ -68,6 +68,10 @@ final class BrowserReturnTests: XCTestCase {
         let pin = app.buttons["pinNew"]
         XCTAssertTrue(pin.waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons["tab-settings"].isHittable)
+        let setupShot = XCTAttachment(screenshot: app.screenshot())
+        setupShot.name = "Cloudora-pin"
+        setupShot.lifetime = .keepAlways
+        add(setupShot)
         let fixturePIN = "471826"
         pin.tap()
         tapPIN(fixturePIN, app: app)
@@ -90,7 +94,11 @@ final class BrowserReturnTests: XCTestCase {
         let settings = app.buttons["tab-settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 15))
         settings.tap()
-        XCTAssertTrue(sky.waitForExistence(timeout: 15))
+        for _ in 0..<4 {
+            if sky.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(sky.isHittable)
         XCTAssertTrue(sky.isSelected)
         app.buttons["tab-files"].tap()
         let audio = app.staticTexts["sample.wav"]

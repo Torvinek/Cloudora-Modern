@@ -385,7 +385,6 @@ private struct PinCover: View {
             PinPad(append: { PinCode.append($0, to: &pin) }, erase: {
                 if !pin.isEmpty { pin.removeLast() }
             }, canErase: !pin.isEmpty)
-            .accessibilityIdentifier("app-pin-unlock")
             Button {
                 lock.unlock(pin)
                 pin = ""
