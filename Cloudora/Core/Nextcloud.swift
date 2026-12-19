@@ -129,7 +129,7 @@ struct Nextcloud {
         return r
     }
 
-    private func ocs<T: Decodable>(_ path: String, fields: [String:String]? = nil) async throws -> T {
+    func ocs<T: Decodable>(_ path: String, fields: [String:String]? = nil) async throws -> T {
         let target = account.server.appendingPathComponent("ocs/v2.php/" + path)
         guard let url = URL(string: target.absoluteString + "?format=json") else { throw CloudError.address }
         var r = try request(url, fields == nil ? "GET" : "POST")
@@ -218,7 +218,10 @@ struct Nextcloud {
     }
 
     func download(_ path: String, to file: URL, meter: TransferMeter? = nil) async throws {
-        let r = try request(Paths.file(root, path), "GET")
+        try await download(request(Paths.file(root, path), "GET"), to: file, meter: meter)
+    }
+
+    func download(_ r: URLRequest, to file: URL, meter: TransferMeter?) async throws {
         let (tmp, response) = try await HTTP.session.download(for: r, delegate: meter)
         defer { try? FileManager.default.removeItem(at: tmp) }
         try HTTP.check(response)

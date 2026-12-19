@@ -72,7 +72,15 @@ struct Entry: Identifiable, Codable, Hashable {
         let permissions: String?
         let checksums: [String]?
     }
+    struct RecoveryProperties: Codable, Hashable {
+        let trashName: String?
+        let originalLocation: String?
+        let deletedAt: Date?
+        let versionLabel: String?
+        let size: Int64?
+    }
     var details: Details? = nil
+    var recovery: RecoveryProperties? = nil
     var id: String { path }
     var name: String { path.split(separator: "/").last.map(String.init) ?? "" }
     var parent: String { String(path.dropLast(name.count + 1)) }

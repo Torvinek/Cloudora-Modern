@@ -44,6 +44,7 @@ final class MultiStatus: NSObject, XMLParserDelegate {
     private var valid = false, inProps = false, succeeded = false
     private var failure: Error?
     private let writing: Bool
+    private let recovery: Bool
     private let dates: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
@@ -52,9 +53,10 @@ final class MultiStatus: NSObject, XMLParserDelegate {
         return f
     }()
 
-    init(root: URL, writing: Bool = false) {
+    init(root: URL, writing: Bool = false, recovery: Bool = false) {
         self.root = root
         self.writing = writing
+        self.recovery = recovery
     }
 
     func read(_ data: Data) throws -> [Entry] {
@@ -66,6 +68,18 @@ final class MultiStatus: NSObject, XMLParserDelegate {
         if let failure = failure { throw failure }
         guard parsed, valid, !writing || succeeded else { throw CloudError.response }
         return rows
+    }
+
+    private func recoveryProperties() -> Entry.RecoveryProperties {
+        func property(_ key: String) -> String? {
+            values[key].flatMap { $0.isEmpty ? nil : $0 }
+        }
+        let deletedAt = property("trashbin-deletion-time").flatMap {
+            Int64($0).map { Date(timeIntervalSince1970: Double($0)) } ?? dates.date(from: $0)
+        }
+        return Entry.RecoveryProperties(trashName: property("trashbin-filename"),
+            originalLocation: property("trashbin-original-location"), deletedAt: deletedAt,
+            versionLabel: property("version-label"), size: property("getcontentlength").flatMap { Int64($0) })
     }
 
     func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?,
@@ -112,7 +126,8 @@ final class MultiStatus: NSObject, XMLParserDelegate {
                         owner: values["owner-display-name"].flatMap { $0.isEmpty ? nil : $0 },
                         fileID: values["fileid"].flatMap { $0.isEmpty ? nil : $0 },
                         permissions: values["permissions"].flatMap { $0.isEmpty ? nil : $0 },
-                        checksums: values["checksum"]?.split(whereSeparator: \.isWhitespace).map(String.init))))
+                        checksums: values["checksum"]?.split(whereSeparator: \.isWhitespace).map(String.init)),
+                    recovery: recovery ? recoveryProperties() : nil))
 
             } catch { failure = error }
         case "checksum" where inProps && !value.isEmpty:
