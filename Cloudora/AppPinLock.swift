@@ -375,18 +375,18 @@ private struct PinCover: View {
     private var pinCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("pinEnterHint").font(.subheadline).foregroundColor(.secondary)
-            SecureField("pinCode", text: $pin)
-                .keyboardType(.numberPad).textContentType(nil)
-                .accessibilityIdentifier("app-pin-unlock")
-                .onChange(of: pin) { pin = PinCode.digits($0) }
-                .font(.system(.title3, design: .monospaced))
-                .textFieldStyle(.roundedBorder)
+            PinDots(count: pin.count, selected: true)
+                .frame(maxWidth: .infinity, minHeight: 20)
+            PinPad(append: { PinCode.append($0, to: &pin) }, erase: {
+                if !pin.isEmpty { pin.removeLast() }
+            }, canErase: !pin.isEmpty)
+            .accessibilityIdentifier("app-pin-unlock")
             Button {
                 lock.unlock(pin)
                 pin = ""
             } label: {
                 Label("pinUnlock", systemImage: "lock.open").frame(maxWidth: .infinity)
-            }.buttonStyle(.borderedProminent).disabled(pin.count != 6 || lock.authenticating)
+            }.buttonStyle(.borderedProminent).disabled(pin.count != PinCode.length || lock.authenticating)
             if lock.hasBiometrics {
                 Button("pinBiometricsRetry") { Task { await lock.unlockBiometrically() } }
                     .frame(maxWidth: .infinity)
@@ -404,7 +404,7 @@ struct PinSettings: View {
     @EnvironmentObject var lock: AppPinLock
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
-    @FocusState private var focus: Field?
+    @State private var selected = Field.pin
     @State private var current = ""
     @State private var pin = ""
     @State private var confirm = ""
@@ -416,18 +416,22 @@ struct PinSettings: View {
     var body: some View {
         Form {
             Section(header: Text(lock.enabled ? "pinChange" : "pinSetup")) {
-                if lock.enabled { field("pinCurrent", text: $current, focus: .current) }
-                field("pinNew", text: $pin, focus: .pin)
-                field("pinConfirm", text: $confirm, focus: .confirm)
+                if lock.enabled { field("pinCurrent", value: current, field: .current) }
+                field("pinNew", value: pin, field: .pin)
+                field("pinConfirm", value: confirm, field: .confirm)
+            }
+            Section {
+                PinPad(append: enter, erase: erase, canErase: selectedCount > 0)
+                    .disabled(busy)
                 Button(lock.enabled ? "pinChange" : "pinSetup") {
                     perform {
                         if lock.enabled { try lock.change(from: current, to: pin, confirm: confirm) }
                         else { try lock.enable(pin, confirm: confirm) }
                     }
-                }.disabled(busy || pin.count != 6 || confirm.count != 6 || (lock.enabled && current.count != 6))
+                }.disabled(busy || pin.count != PinCode.length || confirm.count != PinCode.length || (lock.enabled && current.count != PinCode.length))
                 if lock.enabled {
                     Button("pinDisable", role: .destructive) { perform { try lock.disable(pin: current) } }
-                        .disabled(busy || current.count != 6)
+                        .disabled(busy || current.count != PinCode.length)
                 }
                 if let notice = notice { Text(notice).font(.footnote).foregroundColor(.secondary) }
                 if let problem = problem { Text(problem).font(.footnote).foregroundColor(.red) }
@@ -436,11 +440,11 @@ struct PinSettings: View {
         }
         .navigationTitle("pinSettings")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItemGroup(placement: .keyboard) {
-            Spacer()
-            Button("done") { focus = nil }
-        }}
-        .onAppear { workspace.showsPinSettings = true; refreshAvailability() }
+        .onAppear {
+            workspace.showsPinSettings = true
+            selected = lock.enabled ? .current : .pin
+            refreshAvailability()
+        }
         .onDisappear { workspace.showsPinSettings = false }
         .onChange(of: phase) { if $0 == .active && !busy { refreshAvailability() } }
     }
@@ -465,25 +469,62 @@ struct PinSettings: View {
         }
     }
 
-    private func field(_ key: String, text: Binding<String>, focus fieldFocus: Field) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(tr(key)).font(.caption).foregroundColor(.secondary).accessibilityHidden(true)
-            SecureField(tr("pinDigitsPlaceholder"), text: text)
-                .keyboardType(.asciiCapableNumberPad)
-                .textContentType(nil)
-                .focused($focus, equals: fieldFocus)
-                .accessibilityLabel(tr(key))
-                .accessibilityIdentifier(key)
-                .onChange(of: text.wrappedValue) { text.wrappedValue = PinCode.digits($0) }
+    private var selectedCount: Int {
+        switch selected {
+        case .current: return current.count
+        case .pin: return pin.count
+        case .confirm: return confirm.count
         }
-        .padding(.vertical, 4)
+    }
+
+    private func field(_ key: String, value: String, field: Field) -> some View {
+        Button { selected = field } label: {
+            HStack(spacing: 10) {
+                Text(tr(key)).foregroundColor(.primary)
+                Spacer(minLength: 0)
+                PinDots(count: value.count, selected: selected == field)
+            }
+            .padding(.horizontal, 8)
+            .frame(minHeight: 44)
+            .contentShape(RoundedRectangle(cornerRadius: 10))
+            .background {
+                if selected == field {
+                    RoundedRectangle(cornerRadius: 10).fill(Color.iris.opacity(0.10))
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tr(key))
+        .accessibilityValue(String(format: tr("pinDigitCount"), value.count))
+        .accessibilityIdentifier(key)
+        .accessibilityAddTraits(selected == field ? .isSelected : [])
+    }
+
+    private func enter(_ digit: Int) {
+        switch selected {
+        case .current:
+            PinCode.append(digit, to: &current)
+            if current.count == PinCode.length { selected = .pin }
+        case .pin:
+            PinCode.append(digit, to: &pin)
+            if pin.count == PinCode.length { selected = .confirm }
+        case .confirm:
+            PinCode.append(digit, to: &confirm)
+        }
+    }
+
+    private func erase() {
+        switch selected {
+        case .current: if !current.isEmpty { current.removeLast() }
+        case .pin: if !pin.isEmpty { pin.removeLast() }
+        case .confirm: if !confirm.isEmpty { confirm.removeLast() }
+        }
     }
 
     private func refreshAvailability() { availability = lock.biometricAvailability() }
 
     private func changeBiometrics(_ flag: Bool) {
         guard lock.enabled && !busy else { return }
-        focus = nil
         problem = nil
         notice = nil
         busy = true
@@ -497,7 +538,7 @@ struct PinSettings: View {
     private func perform(_ action: () throws -> Void) {
         do {
             try action()
-            focus = nil
+            selected = lock.enabled ? .current : .pin
             current = ""
             pin = ""
             confirm = ""

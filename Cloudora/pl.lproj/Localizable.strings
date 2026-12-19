@@ -254,3 +254,5 @@
 "pinBiometricExplanation" = "Po włączeniu aplikacja najpierw użyje biometrii, a po nieudanej próbie pokaże PIN.";
 "pinDigitsPlaceholder" = "6 cyfr";
 "pinSaved" = "PIN zapisany.";
+"pinErase" = "Usuń cyfrę";
+"pinDigitCount" = "Wpisano %d z 6 cyfr";

@@ -1,1 +1,1 @@
-Poprawiono ekran ustawiania PIN-u i Face ID lub Touch ID. Dolny pasek jest ukryty podczas konfiguracji PIN-u. Aplikacja wyjaśnia kolejność ustawień i pokazuje dokładniejsze komunikaty iOS o dostępności biometrii. Niepodpisany IPA dla iOS 15+ i ARM64.
+Cloudora Modern 0.1.7-alpha dodaje wbudowaną klawiaturę PIN. Jest widoczna podczas konfiguracji i odblokowywania, gdy aplikacja prosi o PIN. Wprowadzanie cyfr działa także wtedy, gdy iOS nie pokazuje klawiatury. Face ID i Touch ID mają pierwszeństwo, jeśli są włączone. IPA ARM64 dla iOS 15+.

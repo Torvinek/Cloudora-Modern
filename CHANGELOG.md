@@ -1,5 +1,10 @@
 # Historia zmian
 
+## 0.1.7-alpha
+
+- Ustawianie i wpisywanie PIN-u używa klawiatury numerycznej wbudowanej w Cloudorę. Działa bez klawiatury systemowej.
+- Po sześciu cyfrach konfigurator przechodzi do następnego pola. Wpisane cyfry są osłonięte kropkami.
+
 ## 0.1.6-alpha
 
 - Ustawianie PIN-u zajmuje pełny ekran nawigacji bez dolnego paska. Pola pokazują, że potrzebne są dwie zgodne wartości po sześć cyfr.

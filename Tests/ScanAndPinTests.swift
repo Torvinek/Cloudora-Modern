@@ -31,6 +31,9 @@ final class ScanAndPinTests: XCTestCase {
         XCTAssertFalse(PinCode.valid("１２３４５６"))
         XCTAssertTrue(PinCode.matches("000123", "000123"))
         XCTAssertFalse(PinCode.matches("000124", "000123"))
+        var entered = ""
+        for digit in [0, 0, 0, 1, 2, 3, 9, -1, 10] { PinCode.append(digit, to: &entered) }
+        XCTAssertEqual(entered, "000123")
         XCTAssertEqual(PinCode.delay(after: 4), 0)
         XCTAssertEqual(PinCode.delay(after: 5), 30)
         XCTAssertEqual(PinCode.delay(after: 15), 300)

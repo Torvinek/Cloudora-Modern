@@ -254,3 +254,5 @@
 "pinBiometricExplanation" = "Once enabled, Cloudora asks for biometrics first and offers your PIN after a failed attempt.";
 "pinDigitsPlaceholder" = "6 digits";
 "pinSaved" = "PIN saved.";
+"pinErase" = "Delete digit";
+"pinDigitCount" = "%d of 6 digits entered";

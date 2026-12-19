@@ -1,11 +1,18 @@
 import Foundation
 
 enum PinCode {
-    static func digits(_ value: String) -> String {
-        String(decoding: value.utf8.filter { (48...57).contains($0) }.prefix(6), as: UTF8.self)
+    static let length = 6
+
+    static func append(_ digit: Int, to value: inout String) {
+        guard (0...9).contains(digit), value.utf8.count < length else { return }
+        value += String(digit)
     }
 
-    static func valid(_ value: String) -> Bool { value.utf8.count == 6 && digits(value) == value }
+    static func digits(_ value: String) -> String {
+        String(decoding: value.utf8.filter { (48...57).contains($0) }.prefix(length), as: UTF8.self)
+    }
+
+    static func valid(_ value: String) -> Bool { value.utf8.count == length && digits(value) == value }
 
     static func matches(_ candidate: String, _ expected: String) -> Bool {
         guard candidate.utf8.count == expected.utf8.count else { return false }

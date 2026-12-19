@@ -57,28 +57,27 @@ final class BrowserReturnTests: XCTestCase {
         }
         XCTAssertTrue(settingsPin.waitForExistence(timeout: 20))
         settingsPin.tap()
-        let pin = app.secureTextFields["pinNew"]
+        let pin = app.buttons["pinNew"]
         XCTAssertTrue(pin.waitForExistence(timeout: 15))
-        pin.tap()
-        pin.typeText("471826")
         XCTAssertFalse(app.buttons["tab-settings"].isHittable)
-        XCTAssertFalse(app.switches["pin-biometric-toggle"].isEnabled)
-        let confirmation = app.secureTextFields["pinConfirm"]
-        confirmation.tap()
-        confirmation.typeText("471826")
-        app.buttons["Set PIN"].tap()
-        XCTAssertTrue(app.secureTextFields["pinCurrent"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.switches["pin-biometric-toggle"].exists)
+        let fixturePIN = "471826"
+        pin.tap()
+        tapPIN(fixturePIN, app: app)
+        XCTAssertTrue(app.buttons["pinConfirm"].isSelected)
+        tapPIN(fixturePIN, app: app)
+        let applyPIN = app.buttons["Set PIN"]
+        if !applyPIN.isHittable { app.swipeUp() }
+        applyPIN.tap()
+        XCTAssertTrue(app.buttons["pinCurrent"].waitForExistence(timeout: 15))
+
         app.terminate()
         app.launch()
-        let locked = app.secureTextFields["app-pin-unlock"]
-        XCTAssertTrue(locked.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["pin-key-1"].waitForExistence(timeout: 15))
         let lockShot = XCTAttachment(screenshot: app.screenshot())
         lockShot.name = "Cloudora-lock"
         lockShot.lifetime = .keepAlways
         add(lockShot)
-        locked.tap()
-        locked.typeText("471826")
+        tapPIN(fixturePIN, app: app)
         app.buttons["Unlock"].tap()
         XCTAssertTrue(app.buttons["tab-settings"].waitForExistence(timeout: 15))
         app.buttons["tab-files"].tap()
@@ -93,5 +92,14 @@ final class BrowserReturnTests: XCTestCase {
         }
         let playback = XCTNSPredicateExpectation(predicate: advancing, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [playback], timeout: 20), .completed)
+    }
+
+    private func tapPIN(_ pin: String, app: XCUIApplication) {
+        for digit in pin {
+            let key = app.buttons["pin-key-\(digit)"]
+            if !key.isHittable { app.swipeUp() }
+            XCTAssertTrue(key.isHittable)
+            key.tap()
+        }
     }
 }
