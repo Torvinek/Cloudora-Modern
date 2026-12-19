@@ -9,16 +9,27 @@
       "developerName": "Torvinek",
       "subtitle": "Your own Nextcloud on iOS",
       "localizedDescription": "Browse your files and photos, share links and keep selected files offline.",
-      "iconURL": "https://github.com/Torvinek/Cloudora-Modern/raw/refs/heads/main/icons/cloudora.png",
+      "screenshotURLs": [],
+      "iconURL": "https://torvinek.github.io/Cloudora-Modern/icons/cloudora.png",
       "tintColor": "6366F1",
       "versions": [
+        {
+          "version": "0.1.0",
+          "marketingVersion": "0.1.0-alpha",
+          "buildVersion": "28",
+          "date": "2026-12-19T17:17:21Z",
+          "size": 1100673,
+          "minOSVersion": "15.0",
+          "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.0-alpha/Cloudora-0.1.0-alpha.ipa",
+          "localizedDescription": "Alpha build 28 do własnego podpisania. Wbudowany edytor UTF-8 z kolorowaniem składni, numerami wierszy i kontrolą konfliktów. W pakiecie również obsługa ZIP, szczegóły plików i sumy kontrolne. ARM64, iOS 15.0+."
+        },
         {
           "version": "0.1.0",
           "buildVersion": "5",
           "date": "2026-12-18T15:04:27Z",
           "size": 657692,
           "minOSVersion": "15.0",
-          "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/raw/refs/heads/main/apps/Cloudora-Modern-0.1.0.ipa",
+          "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.0/Cloudora-Modern-0.1.0.ipa",
           "localizedDescription": "Cloudora Modern 0.1.0"
         }
       ],
@@ -29,14 +40,14 @@
         }
       },
       "version": "0.1.0",
-      "versionDate": "2026-12-18T15:04:27Z",
-      "versionDescription": "Cloudora Modern 0.1.0",
-      "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/raw/refs/heads/main/apps/Cloudora-Modern-0.1.0.ipa",
-      "size": 657692
+      "versionDate": "2026-12-19T17:17:21Z",
+      "versionDescription": "Alpha build 28 do własnego podpisania. Wbudowany edytor UTF-8 z kolorowaniem składni, numerami wierszy i kontrolą konfliktów. W pakiecie również obsługa ZIP, szczegóły plików i sumy kontrolne. ARM64, iOS 15.0+.",
+      "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.0-alpha/Cloudora-0.1.0-alpha.ipa",
+      "size": 1100673
     }
   ],
   "news": [],
-  "iconURL": "https://github.com/Torvinek/Cloudora-Modern/raw/refs/heads/main/icons/cloudora.png",
+  "iconURL": "https://torvinek.github.io/Cloudora-Modern/icon.png",
   "tintColor": "6366F1",
-  "sourceURL": "https://github.com/Torvinek/Cloudora-Modern/raw/refs/heads/main/apps.json"
+  "sourceURL": "https://torvinek.github.io/Cloudora-Modern/apps.json"
 }
