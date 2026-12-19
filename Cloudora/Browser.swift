@@ -16,6 +16,7 @@ struct Browser: View {
     @State private var sharing: Entry?
     @State private var picking = false
     @State private var gallery = false
+    @State private var scanner = false
     @State private var target = ""
     var body: some View {
         content
@@ -28,6 +29,7 @@ struct Browser: View {
             do { model.importFiles(try result.get(), into: target) }
             catch { model.error = message(error) }
         }
+        .sheet(isPresented: $scanner) { ScanComposer(workspace: model, folder: target) }
         .sheet(isPresented: $gallery) { Gallery(model: model, folder: target) }
         .sheet(isPresented: $trash) { TrashPanel(model: model) }
         .sheet(item: $versionedFile) { file in
@@ -172,6 +174,7 @@ struct Browser: View {
                     Button { edit = Edit(action: .newFolder) } label: { Label("newFolder", systemImage: "folder.badge.plus") }
                     Button { target = model.path; picking = true } label: { Label("upload", systemImage: "doc.badge.plus") }
                     Button { target = model.path; gallery = true } label: { Label("gallery", systemImage: "photo") }
+                    Button { target = model.path; scanner = true } label: { Label("scanDocument", systemImage: "doc.viewfinder") }
                 } label: { Label("add", systemImage: "plus.circle.fill") }.disabled(model.changing)
             }
         }
@@ -226,6 +229,7 @@ struct Browser: View {
 }
 
 struct Artwork: View {
+    @AppStorage("showThumbnails") private var showThumbnails = true
     let file: Entry
     let api: Nextcloud
     let local: Bool
@@ -240,9 +244,9 @@ struct Artwork: View {
                     .foregroundStyle(LinearGradient(colors: [.sky, .iris], startPoint: .top, endPoint: .bottom))
             }
         }
-        .task(id: file.etag + file.path) {
+        .task(id: file.etag + file.path + String(showThumbnails)) {
             image = nil
-            if !local && file.photo { image = try? await Thumbnails.shared.image(file, api: api) }
+            if showThumbnails && !local && file.photo { image = try? await Thumbnails.shared.image(file, api: api) }
         }
     }
 }

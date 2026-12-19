@@ -1,1 +1,1 @@
-Cloudora Modern 0.1.1-alpha dodaje kosz Nextcloud z zaznaczaniem wielu pozycji oraz historię wersji z pobieraniem i przywracaniem. Trwałe operacje wymagają potwierdzenia. Wydanie testowe dla ARM64 i iOS 15.0+, IPA do własnego podpisania.
+Cloudora Modern 0.1.2-alpha dodaje skaner dokumentów i eksport PDF, więcej ustawień oraz lokalną blokadę 6-cyfrowym PIN-em z opcjonalnym Touch ID lub Face ID. Wydanie testowe dla ARM64 i iOS 15.0+.

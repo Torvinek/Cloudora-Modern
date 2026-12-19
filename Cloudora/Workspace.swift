@@ -106,7 +106,7 @@ final class Workspace: ObservableObject {
     @Published var saved = [Entry]() { didSet { savedPaths = Set(saved.map(\.path)) } }
     private(set) var savedPaths = Set<String>()
     @Published var query = "" { didSet { rebuildVisible() } }
-    @Published var order = Ordering.byName { didSet { rebuildVisible() } }
+    @Published var order = Ordering(rawValue: UserDefaults.standard.string(forKey: "fileSort") ?? "") ?? .byName { didSet { rebuildVisible() } }
     @Published var limit = 100
     @Published var loading = false
     @Published var error: String?
@@ -190,7 +190,7 @@ final class Workspace: ObservableObject {
         offline = local
         query = ""
         entries = []
-        order = tab == .photos ? .byDate : .byName
+        order = tab == .photos ? .byDate : (Ordering(rawValue: UserDefaults.standard.string(forKey: "fileSort") ?? "") ?? .byName)
         limit = 100
         navigation?.cancel()
         navigation = Task { await refresh() }

@@ -1,5 +1,11 @@
 # Historia zmian
 
+## 0.1.2-alpha
+
+- Dodano skaner dokumentów z importem zdjęć, kadrowaniem, obracaniem, zmianą kolejności i eksportem PDF.
+- Dodano lokalny 6-cyfrowy PIN Cloudory i opcjonalne odblokowywanie przez Touch ID lub Face ID.
+- Rozbudowano ustawienia układu, sortowania, miniatur i jakości PDF.
+
 ## 0.1.1-alpha
 
 - Dodano kosz Nextcloud z wyborem wielu pozycji, przywracaniem oraz potwierdzanym usuwaniem i opróżnianiem. Dostępność akcji zależy od możliwości serwera.

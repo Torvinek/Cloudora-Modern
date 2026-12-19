@@ -3,7 +3,7 @@
 | Etap | Zakres | Stan |
 |---|---|---|
 | 1 | Wspólny StorageProvider, kontrola uprawnień i regresja Nextcloud | Podstawy w kodzie. Nextcloud pozostaje jedynym providerem. |
-| 2 | Menedżer plików | Szczegóły, sumy kontrolne, ZIP, edytor, kosz i wersje w kodzie. Skaner i wspólna kolejka w kolejnych zmianach. |
+| 2 | Menedżer plików | Szczegóły, sumy kontrolne, ZIP, edytor, kosz, wersje i skaner w kodzie. Wspólna kolejka do rozbudowy. |
 | 3 | Cloudora Player | Odtwarzanie, kolejka, PiP, AirPlay, playlisty i zapamiętywanie pozycji. |
 | 4 | Galeria | Grupowanie, przeglądanie pełnoekranowe i EXIF. |
 | 5 | MultiServer i standardowy WebDAV | Migracja konfiguracji kont oraz niezależny provider WebDAV. |

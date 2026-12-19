@@ -60,7 +60,7 @@ struct ArchiveSheet: View {
             if !choosing { model.cleanPreview() }
         }
         .sheet(isPresented: $choosing) {
-            ArchiveDestination(workspace: workspace, destination: $destination)
+            FolderDestination(workspace: workspace, destination: $destination)
         }
     }
 
@@ -92,7 +92,7 @@ struct ArchiveSheet: View {
     }
 }
 
-private struct ArchiveDestination: View {
+struct FolderDestination: View {
     let workspace: Workspace
     @Binding var destination: String
     @Environment(\.dismiss) private var dismiss

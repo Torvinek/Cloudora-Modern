@@ -1,0 +1,19 @@
+import Foundation
+
+enum PinCode {
+    static func digits(_ value: String) -> String {
+        String(decoding: value.utf8.filter { (48...57).contains($0) }.prefix(6), as: UTF8.self)
+    }
+
+    static func valid(_ value: String) -> Bool { value.utf8.count == 6 && digits(value) == value }
+
+    static func matches(_ candidate: String, _ expected: String) -> Bool {
+        guard candidate.utf8.count == expected.utf8.count else { return false }
+        return zip(candidate.utf8, expected.utf8).reduce(UInt8(0)) { $0 | ($1.0 ^ $1.1) } == 0
+    }
+
+    static func delay(after failures: Int) -> Int {
+        guard failures >= 5 else { return 0 }
+        return 30 * min(10, failures - 4)
+    }
+}

@@ -9,6 +9,11 @@ struct Preferences: View {
     @AppStorage("appearance") private var theme = "system"
     @AppStorage("accent") private var accent = "iris"
     @AppStorage("wifiOnly") private var wifiOnly = false
+    @AppStorage("fileGrid") private var fileGrid = false
+    @AppStorage("fileSort") private var fileSort = Ordering.byName.rawValue
+    @AppStorage("showThumbnails") private var showThumbnails = true
+    @AppStorage("scanQuality") private var scanQuality = ScanQuality.standard.rawValue
+    @EnvironmentObject private var pinLock: AppPinLock
     @State private var confirm = false
     var body: some View {
         Form {
@@ -37,21 +42,48 @@ struct Preferences: View {
                 Button("logout", role: .destructive) { confirm = true }
             }.disabled(model.busy)
             if model.busy { Text("busy") }
-            Toggle("wifiOnly", isOn: $wifiOnly)
-            Button("diagnose") { Task { await model.diagnose() } }.disabled(model.checking)
-            if !model.diagnostics.isEmpty { Text(model.diagnostics).font(.footnote) }
-            Picker("accent", selection: $accent) {
-                Text("Indigo").tag("iris")
-                Text("Sky").tag("sky")
-                Text("Mint").tag("mint")
+            Section(header: Text("settingsAppearance")) {
+                Picker("accent", selection: $accent) {
+                    Text("Indigo").tag("iris")
+                    Text("Sky").tag("sky")
+                    Text("Mint").tag("mint")
+                }
+                Picker("theme", selection: $theme) {
+                    Text("system").tag("system")
+                    Text("light").tag("light")
+                    Text("dark").tag("dark")
+                }
             }
-            Picker("theme", selection: $theme) {
-                Text("system").tag("system")
-                Text("light").tag("light")
-                Text("dark").tag("dark")
-            }
-            Section {
+            Section(header: Text("files")) {
+                Picker("settingsLayout", selection: $fileGrid) {
+                    Text("listView").tag(false)
+                    Text("gridView").tag(true)
+                }
+                Picker("settingsDefaultSort", selection: $fileSort) {
+                    ForEach(Ordering.allCases, id: \.self) { Text(tr($0.rawValue)).tag($0.rawValue) }
+                }
+                Toggle("settingsThumbnails", isOn: $showThumbnails)
+                    .onChange(of: showThumbnails) { if !$0 { Thumbnails.shared.clear() } }
                 Button("purge") { Thumbnails.shared.clear() }
+            }
+            Section(header: Text("scanDocument")) {
+                Picker("scanQuality", selection: $scanQuality) {
+                    ForEach(ScanQuality.allCases, id: \.self) { Text(tr($0.title)).tag($0.rawValue) }
+                }
+            }
+            Section(header: Text("transfers")) {
+                Toggle("wifiOnly", isOn: $wifiOnly)
+                Button("diagnose") { Task { await model.diagnose() } }.disabled(model.checking)
+                if !model.diagnostics.isEmpty { Text(model.diagnostics).font(.footnote) }
+            }
+            Section(header: Text("settingsPrivacy")) {
+                NavigationLink(destination: PinSettings()) {
+                    HStack {
+                        Text("pinSettings")
+                        Spacer()
+                        Text(pinLock.enabled ? tr("detailYes") : tr("detailNo")).foregroundColor(.secondary)
+                    }
+                }
                 Text("privacy").font(.footnote).foregroundColor(.secondary)
             }
         }

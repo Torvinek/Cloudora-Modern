@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "Scan paper documents to PDF.";
+"NSFaceIDUsageDescription" = "Unlock Cloudora with Face ID instead of the app PIN.";
+"NSLocalNetworkUsageDescription" = "Connect to your Nextcloud server on the local network.";

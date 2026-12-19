@@ -11,13 +11,17 @@ extension Color {
 
 @main
 struct CloudoraApp: App {
+    @Environment(\.scenePhase) private var lifecycle
     @StateObject private var accounts = Accounts()
+    @StateObject private var pinLock = AppPinLock()
     @AppStorage("accent") private var accent = "iris"
     @AppStorage("appearance") private var theme = "system"
     var body: some Scene {
         WindowGroup {
             Group {
-                if accounts.locked {
+                if !pinLock.showContent {
+                    Color.canvas.ignoresSafeArea()
+                } else if accounts.locked {
                     Button("retry") { accounts.restore() }
                 } else if let model = accounts.workspace {
                     Home(model: model).id(model.api.account.id)
@@ -28,6 +32,9 @@ struct CloudoraApp: App {
                 Thumbnails.shared.clear()
             }
             .environmentObject(accounts)
+            .environmentObject(pinLock)
+            .task { pinLock.scene(lifecycle) }
+            .onChange(of: lifecycle) { pinLock.scene($0) }
             .tint(accent == "sky" ? .sky : (accent == "mint" ? .mint : .iris))
             .preferredColorScheme(theme == "system" ? nil : (theme == "dark" ? .dark : .light))
             .alert("error", isPresented: Binding(get: { accounts.error != nil }, set: { if !$0 { accounts.error = nil } })) {
