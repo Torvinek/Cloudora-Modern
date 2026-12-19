@@ -87,7 +87,8 @@ struct Preferences: View {
                 Picker("queueParallel", selection: $parallelTransfers) {
                     ForEach(1...3, id: \.self) { Text(String($0)).tag($0) }
                 }.onChange(of: parallelTransfers) { _ in model.pump() }
-                Button("diagnose") { Task { await model.diagnose() } }.disabled(model.checking)
+                Button("diagnose") { Task { await model.diagnose() } }
+                    .accessibilityIdentifier("server-diagnostics").disabled(model.checking)
                 if !model.diagnostics.isEmpty { Text(model.diagnostics).font(.footnote) }
             }
 

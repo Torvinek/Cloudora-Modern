@@ -1,5 +1,9 @@
 # Historia zmian
 
+## 0.1.4-alpha
+
+- Dolny pasek ma własne miejsce pod nawigacją. Formularz Ustawień i listy plików przewijają się w całości nad nim.
+
 ## 0.1.3-alpha
 
 - Połączono transfery, operacje plikowe, ZIP i sumy kontrolne w jednej kolejce.

@@ -42,7 +42,19 @@ final class BrowserReturnTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 15))
         app.buttons["Close"].tap()
         app.buttons["tab-settings"].tap()
+        let diagnostics = app.buttons["server-diagnostics"]
+        let tabBar = app.buttons["tab-settings"]
+        for _ in 0..<8 {
+            if diagnostics.isHittable && diagnostics.frame.maxY <= tabBar.frame.minY { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(diagnostics.isHittable)
+        XCTAssertLessThanOrEqual(diagnostics.frame.maxY, tabBar.frame.minY)
         let settingsPin = app.buttons["settings-pin"]
+        for _ in 0..<8 {
+            if settingsPin.isHittable { break }
+            app.swipeDown()
+        }
         XCTAssertTrue(settingsPin.waitForExistence(timeout: 20))
         settingsPin.tap()
         let pin = app.secureTextFields["pinNew"]

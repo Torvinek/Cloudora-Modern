@@ -192,37 +192,22 @@ struct Home: View {
     @ObservedObject var model: Workspace
 
     var body: some View {
-        NavigationView {
-            Group {
-                switch model.section {
-                case .settings: Preferences(model: model)
-                case .transfers: Transfers(model: model)
-                default: Browser(model: model)
-                }
-            }
-            .background(Color.canvas.ignoresSafeArea())
-            .navigationTitle(model.title)
-        }
-        .navigationViewStyle(.stack)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            HStack(spacing: 0) {
-                ForEach(model.availableSections, id: \.self) { tab in
-                    Button { model.navigate(tab) } label: {
-                        VStack(spacing: 5) {
-                            Image(systemName: tab.symbol).font(.system(size: 19, weight: .semibold)).frame(height: 23)
-                                .overlay(alignment: .topTrailing) {
-                                    if tab == .transfers && model.transfers.contains(where: \.pending) {
-                                        Circle().fill(Color.sky).frame(width: 8, height: 8).offset(x: 5, y: -3)
-                                    }
-                                }
-                            Text(tr(tab.rawValue)).font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.75)
-                        }.frame(maxWidth: .infinity).padding(.vertical, 8).contentShape(Rectangle())
+        VStack(spacing: 0) {
+            NavigationView {
+                Group {
+                    switch model.section {
+                    case .settings: Preferences(model: model)
+                    case .transfers: Transfers(model: model)
+                    default: Browser(model: model)
                     }
-                    .foregroundColor(tab == model.section ? (accent == "sky" ? .sky : (accent == "mint" ? .mint : .iris)) : .secondary)
-                    .accessibilityIdentifier("tab-" + tab.rawValue)
-                    .accessibilityAddTraits(tab == model.section ? .isSelected : [])
                 }
-            }.frame(maxWidth: 760).frame(maxWidth: .infinity).background(.regularMaterial)
+                .background(Color.canvas.ignoresSafeArea())
+                .navigationTitle(model.title)
+            }
+            .navigationViewStyle(.stack)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Divider()
+            tabBar
         }
         .task { await model.refresh() }
         .task { await model.detectRecovery() }
@@ -235,5 +220,29 @@ struct Home: View {
         .alert("error", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
             Button("OK") { model.error = nil }
         } message: { Text(model.error ?? "") }
+    }
+
+    private var tabBar: some View {
+        HStack(spacing: 0) {
+            ForEach(model.availableSections, id: \.self) { tab in
+                Button { model.navigate(tab) } label: {
+                    VStack(spacing: 5) {
+                        Image(systemName: tab.symbol).font(.system(size: 19, weight: .semibold)).frame(height: 23)
+                            .overlay(alignment: .topTrailing) {
+                                if tab == .transfers && model.transfers.contains(where: \.pending) {
+                                    Circle().fill(Color.sky).frame(width: 8, height: 8).offset(x: 5, y: -3)
+                                }
+                            }
+                        Text(tr(tab.rawValue)).font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.75)
+                    }.frame(maxWidth: .infinity).padding(.vertical, 8).contentShape(Rectangle())
+                }
+                .foregroundColor(tab == model.section ? (accent == "sky" ? .sky : (accent == "mint" ? .mint : .iris)) : .secondary)
+                .accessibilityIdentifier("tab-" + tab.rawValue)
+                .accessibilityAddTraits(tab == model.section ? .isSelected : [])
+            }
+        }
+        .frame(maxWidth: 760)
+        .frame(maxWidth: .infinity)
+        .background { Rectangle().fill(.regularMaterial).ignoresSafeArea(edges: .bottom) }
     }
 }

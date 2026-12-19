@@ -1,1 +1,1 @@
-Cloudora Modern 0.1.3-alpha dodaje wspólną kolejkę transferów, kopiowania, przenoszenia, ZIP i sum kontrolnych. Można wstrzymywać zadania, ustawić 1–3 jednoczesne transfery i kopiować gotowe sumy kontrolne. Wydanie testowe dla ARM64 i iOS 15.0+.
+Cloudora Modern 0.1.4-alpha poprawia dolny pasek nawigacji. Ostatnie pozycje Ustawień można przewinąć i nacisnąć nad paskiem. Wydanie testowe dla ARM64 i iOS 15.0+.
