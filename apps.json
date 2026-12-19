@@ -14,6 +14,16 @@
       "tintColor": "6366F1",
       "versions": [
         {
+          "version": "0.1.2",
+          "marketingVersion": "0.1.2-alpha",
+          "buildVersion": "43",
+          "date": "2026-12-19T18:17:43Z",
+          "size": 1381008,
+          "minOSVersion": "15.0",
+          "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.2-alpha/Cloudora-0.1.2-alpha.ipa",
+          "localizedDescription": "Cloudora Modern 0.1.2-alpha dodaje skaner dokumentów i eksport PDF, więcej ustawień oraz lokalną blokadę 6-cyfrowym PIN-em z opcjonalnym Touch ID lub Face ID. Wydanie testowe dla ARM64 i iOS 15.0+."
+        },
+        {
           "version": "0.1.1",
           "marketingVersion": "0.1.1-alpha",
           "buildVersion": "36",
@@ -46,14 +56,16 @@
       "appPermissions": {
         "entitlements": [],
         "privacy": {
+          "NSCameraUsageDescription": "Scan paper documents to PDF.",
+          "NSFaceIDUsageDescription": "Unlock Cloudora with Face ID instead of the app PIN.",
           "NSLocalNetworkUsageDescription": "Connect to your Nextcloud server on the local network."
         }
       },
-      "version": "0.1.1",
-      "versionDate": "2026-12-19T17:53:50Z",
-      "versionDescription": "Cloudora Modern 0.1.1-alpha dodaje kosz Nextcloud z zaznaczaniem wielu pozycji oraz historię wersji z pobieraniem i przywracaniem. Trwałe operacje wymagają potwierdzenia. Wydanie testowe dla ARM64 i iOS 15.0+, IPA do własnego podpisania.",
-      "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.1-alpha/Cloudora-0.1.1-alpha.ipa",
-      "size": 1230945
+      "version": "0.1.2",
+      "versionDate": "2026-12-19T18:17:43Z",
+      "versionDescription": "Cloudora Modern 0.1.2-alpha dodaje skaner dokumentów i eksport PDF, więcej ustawień oraz lokalną blokadę 6-cyfrowym PIN-em z opcjonalnym Touch ID lub Face ID. Wydanie testowe dla ARM64 i iOS 15.0+.",
+      "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.2-alpha/Cloudora-0.1.2-alpha.ipa",
+      "size": 1381008
     }
   ],
   "news": [],
