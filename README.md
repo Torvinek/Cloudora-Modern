@@ -25,6 +25,14 @@ Pobierz [niepodpisane IPA](https://github.com/Torvinek/Cloudora-Modern/releases/
 
 **Nowe funkcje.** W menu sortowania przełącz listę i siatkę lub włącz zaznaczanie plików do zapisu offline. Przytrzymaj element, aby otworzyć akcje. W ustawieniach znajdziesz akcent, tryb Wi-Fi dla wysyłania i diagnostykę OCS/WebDAV. Historia obejmuje ostatnie 100 wyników dla danego konta. Tempo i ETA wymagają odpowiednio długiego transferu oraz znanego rozmiaru. Po utracie sieci możesz ponowić plik od początku.
 
+## Archiwa ZIP
+
+Z menu pliku lub folderu wybierz **Utwórz ZIP**. Aby spakować kilka pozycji, włącz zaznaczanie i wybierz **Działania → Utwórz ZIP**. Przy pliku ZIP wybierz **Zawartość ZIP**, żeby zobaczyć listę i rozpakować ją do nowego folderu pod wybraną lokalizacją. ZIP z kopii offline można przejrzeć bez sieci. Publikacja zawartości do folderu na serwerze wymaga połączenia.
+
+Limit wynosi 5 000 wpisów łącznie z katalogami pośrednimi, 32 poziomy oraz 2 GiB danych. Mechanizm nie rozpakowuje dowiązań, archiwów wieloczęściowych ani archiwów wymagających hasła. Aplikacja sprawdza zawartość przed utworzeniem zdalnego katalogu. Po anulowaniu lub błędzie w trakcie wysyłania już przesłane pliki mogą zostać w nowym folderze.
+
+Obsługa ZIP używa [ZIPFoundation 0.9.21](https://github.com/weichsel/ZIPFoundation/releases/tag/0.9.21) na licencji MIT.
+
 ## Budowanie i publikacja
 
 Otwórz istniejący Cloudora.xcodeproj w Xcode 16 lub skorzystaj z workflow Cloudora iOS. W Actions pobierz artefakt Cloudora-Modern-unsigned i rozpakuj ZIP. Tag v0.1.0-alpha publikuje prerelease po przejściu testów i walidacji binarium. Numer marketingowy w Info.plist ma format Apple 0.1.0. Numer kompilacji odróżnia kolejne paczki. Tag oraz nazwa IPA opisują kanał alpha.

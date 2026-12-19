@@ -6,6 +6,7 @@ struct Browser: View {
     @AppStorage("fileGrid") private var grid = false
     @State private var selecting = false
     @State private var selected = Set<String>()
+    @State private var archive: ArchiveRequest?
     @State private var details: Entry?
     @State private var edit: Edit?
     @State private var deletion: Entry?
@@ -25,6 +26,7 @@ struct Browser: View {
             catch { model.error = message(error) }
         }
         .sheet(isPresented: $gallery) { Gallery(model: model, folder: target) }
+        .sheet(item: $archive) { ArchiveSheet(workspace: model, request: $0) }
         .sheet(item: $details) { FileDetails(model: model, file: $0) }
         .sheet(item: $edit) { item in EditSheet(model: model, edit: item) }
         .confirmationDialog("deleteConfirm", isPresented: shown($deletion), titleVisibility: .visible, presenting: deletion) { file in
@@ -53,10 +55,19 @@ struct Browser: View {
                     HStack {
                         Button("cancel") { resetSelection() }
                         Spacer()
-                        Button(tr("keep") + " (\(selected.count))") {
-                            for file in items where selected.contains(file.path) { model.enqueue(.keep(file), file.path) }
-                            resetSelection()
-                        }.disabled(selected.isEmpty)
+                        Menu {
+                            let files = model.entries.filter { selected.contains($0.path) }
+                            if files.contains(where: { !$0.folder }) {
+                                Button("keep") {
+                                    for file in files where !file.folder { model.enqueue(.keep(file), file.path) }
+                                    resetSelection()
+                                }
+                            }
+                            Button("zipCreate") {
+                                archive = .pack(files, folder: model.path)
+                                resetSelection()
+                            }
+                        } label: { Text(tr("actions") + " (\(selected.count))") }.disabled(selected.isEmpty)
                     }
                 }
                 if model.loading || model.preparing > 0 || model.changing { ProgressView() }
@@ -162,7 +173,6 @@ struct Browser: View {
 
     private func activate(_ file: Entry) {
         guard selecting else { model.open(file); return }
-        guard !file.folder else { return }
         if !selected.insert(file.path).inserted { selected.remove(file.path) }
     }
 
@@ -172,6 +182,12 @@ struct Browser: View {
 
     @ViewBuilder private func actions(_ file: Entry) -> some View {
         Button("fileDetails") { details = file }
+        if !file.folder && file.name.lowercased().hasSuffix(".zip") {
+            Button("zipContents") { archive = .preview(file, offline: model.offline) }
+        }
+        if !model.offline {
+            Button("zipCreate") { archive = .pack([file], folder: file.parent) }
+        }
         if model.offline {
             Button("export") { model.presentation = Presentation(content: .export(model.store.file(file))) }
             Button("forget", role: .destructive) { model.removeSaved(file) }

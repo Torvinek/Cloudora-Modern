@@ -2,6 +2,9 @@
 
 ## Rozwój po 0.1.0
 
+- Dodano tworzenie ZIP z plików i folderów, podgląd zawartości oraz rozpakowanie do nowego folderu na serwerze.
+- Pakowanie i rozpakowanie używa plików tymczasowych, obsługuje anulowanie i wykrywa kolizje nazw. Biblioteka ZIPFoundation 0.9.21 jest przypięta w Xcode i SwiftPM.
+
 - Podstawowe operacje plikowe Nextcloud przechodzą przez StorageProvider. Zdjęcia, ulubione i linki publiczne zachowują własną integrację.
 - Menu pliku i folderu zawiera szczegóły. Pola zależne od serwera pojawiają się po udostępnieniu ich przez WebDAV.
 - Pliki można sprawdzić strumieniowo za pomocą SHA-256, SHA-512, SHA-1 i MD5. Porównanie przyjmuje sumę użytkownika lub zgodną sumę zwróconą przez serwer.

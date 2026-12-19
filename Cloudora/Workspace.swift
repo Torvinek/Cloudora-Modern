@@ -253,6 +253,12 @@ final class Workspace: ObservableObject {
         }
     }
 
+    func uploadWiFiOnly() throws -> Bool {
+        let wifiOnly = UserDefaults.standard.bool(forKey: "wifiOnly")
+        if wifiOnly && !network.currentPath.usesInterfaceType(.wifi) { throw CloudError.wifi }
+        return wifiOnly
+    }
+
     func checksum(_ item: Entry, algorithm: FileChecksum) async throws -> String {
         preparing += 1
         defer { preparing -= 1 }
@@ -322,8 +328,7 @@ final class Workspace: ObservableObject {
                 }
                 switch next.kind {
                 case .upload(let src):
-                    let wifiOnly = UserDefaults.standard.bool(forKey: "wifiOnly")
-                    if wifiOnly && !network.currentPath.usesInterfaceType(.wifi) { throw CloudError.wifi }
+                    let wifiOnly = try uploadWiFiOnly()
                     try await provider.upload(src, to: next.path, wifiOnly: wifiOnly, meter: meter)
                     try? FileManager.default.removeItem(at: src)
                     update(next.id, .done)
