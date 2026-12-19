@@ -218,6 +218,7 @@ struct Home: View {
             }.frame(maxWidth: 760).frame(maxWidth: .infinity).background(.regularMaterial)
         }
         .task { await model.refresh() }
+        .task { await model.detectRecovery() }
         .sheet(item: $model.presentation) { item in
             switch item.content {
             case .preview(let url): PreviewFile(url: url)

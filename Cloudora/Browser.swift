@@ -6,6 +6,8 @@ struct Browser: View {
     @AppStorage("fileGrid") private var grid = false
     @State private var selecting = false
     @State private var selected = Set<String>()
+    @State private var trash = false
+    @State private var versionedFile: Entry?
     @State private var document: TextEditorRequest?
     @State private var archive: ArchiveRequest?
     @State private var details: Entry?
@@ -27,6 +29,10 @@ struct Browser: View {
             catch { model.error = message(error) }
         }
         .sheet(isPresented: $gallery) { Gallery(model: model, folder: target) }
+        .sheet(isPresented: $trash) { TrashPanel(model: model) }
+        .sheet(item: $versionedFile) { file in
+            if let fileID = file.details?.fileID { VersionPanel(model: model, file: file, fileID: fileID) }
+        }
         .sheet(item: $document) { TextEditorSheet(workspace: model, request: $0) }
         .sheet(item: $archive) { ArchiveSheet(workspace: model, request: $0) }
         .sheet(item: $details) { FileDetails(model: model, file: $0) }
@@ -154,7 +160,10 @@ struct Browser: View {
                 Picker("sort", selection: $model.order) {
                     ForEach(Ordering.allCases, id: \.self) { Text(tr($0.rawValue)).tag($0) }
                 }
-                Button("refresh") { Task { await model.refresh() } }
+                if model.section == .files && !model.offline && model.recovery?.trash == true {
+                    Button("recoverTrash") { trash = true }
+                }
+                Button("refresh") { Task { await model.refresh(); await model.detectRecovery() } }
             } label: { Label("sort", systemImage: "arrow.up.arrow.down.circle") }
         }
         ToolbarItem(placement: .navigationBarTrailing) {
@@ -201,6 +210,9 @@ struct Browser: View {
                 Button(file.favorite ? tr("unstar") : tr("star")) { model.toggleFavorite(file) }
             }
             if !file.folder {
+                if model.recovery?.versions == true, file.details?.fileID != nil {
+                    Button("recoverVersions") { versionedFile = file }
+                }
                 Button("download") { model.enqueue(.download(file), file.path) }
                 Button("keep") { model.enqueue(.keep(file), file.path) }
             }

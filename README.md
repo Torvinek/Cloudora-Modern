@@ -15,9 +15,9 @@ Niezależny klient Nextcloud dla iPhone’a i iPada. SwiftUI, MVVM, URLSession, 
 - Transfery działają kolejno w aktywnej aplikacji. Można je anulować i ponawiać. Przerwanie procesu usuwa kolejkę. Przy dużych plikach potrzebne jest wolne miejsce na urządzeniu. Kopie offline są migawkami i pozostają po usunięciu oryginału z serwera.
 - Aplikacja nie instaluje rozszerzenia File Provider ani usługi synchronizacji w tle. Nie wymaga grup aplikacji, push ani dodatkowych uprawnień podpisu.
 
-## Cloudora 0.1.0-alpha
+## Cloudora 0.1.1-alpha
 
-Pobierz [niepodpisane IPA](https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.0-alpha/Cloudora-0.1.0-alpha.ipa) i plik SHA-256 z tego samego wydania. Na Windowsie porównaj wynik polecenia `Get-FileHash .\Cloudora-0.1.0-alpha.ipa` z sumą z wydania. Ten sam pakiet ARM64 dla urządzeń przyjmują narzędzia podpisujące IPA. Przy podpisie zachowaj identyfikator pl.torvin.cloudora, jeśli pozwala na to Twój profil. Certyfikat i profil obsługuje lokalny instalator.
+Pobierz [niepodpisane IPA](https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.1-alpha/Cloudora-0.1.1-alpha.ipa) i plik SHA-256 z tego samego wydania. Na Windowsie porównaj wynik polecenia `Get-FileHash .\Cloudora-0.1.1-alpha.ipa` z sumą z wydania. Ten sam pakiet ARM64 dla urządzeń przyjmują narzędzia podpisujące IPA. Przy podpisie zachowaj identyfikator pl.torvin.cloudora, jeśli pozwala na to Twój profil. Certyfikat i profil obsługuje lokalny instalator.
 
 **Feather.** W Library zaimportuj pobrany IPA z aplikacji Pliki. Wybierz Cloudorę, użyj Sign z certyfikatem i profilem obejmującym urządzenie, następnie wybierz Install przy podpisanej aplikacji. Jeśli iOS poprosi o tryb deweloperski, włącz go w ustawieniach urządzenia. Jailbreak nie jest wymagany.
 
@@ -39,14 +39,20 @@ W menu pliku wybierz **Otwórz w edytorze**. Dokument otwiera się w trybie odcz
 
 Przed zapisem aplikacja porównuje aktualne bajty i ETag z otwartą wersją, a potem wysyła If-Match. Jeśli wykryje zmianę, szkic pozostaje otwarty i można go skopiować. Serwer, który ponownie używa tego samego ETag, może nie wykryć zapisu wykonanego przez innego klienta między porównaniem a wysłaniem pliku. Gdy odpowiedź na zapis nie zawiera nowego mocnego ETag, otwórz plik ponownie przed następną edycją. Kopie offline są dostępne do odczytu.
 
+## Kosz i historia wersji Nextcloud
+
+W menu **Sortuj** w zakładce Pliki wybierz **Kosz**. Dotknij pozycji, aby je zaznaczyć, i użyj menu **Działania**. Akcje trwałego usuwania i opróżnienia pojawiają się, jeśli serwer na nie zezwala. Nextcloud odpowiada za docelową lokalizację i rozstrzyganie konfliktu nazw podczas przywracania.
+
+Menu pliku zawiera **Historię wersji**, jeśli konto ma dostęp do wersjonowania, a plik udostępnia identyfikator WebDAV. Widok porównuje dostępne metadane bieżącej i zapisanych wersji. Przywracanie starszej wersji wymaga potwierdzenia.
+
 ## Budowanie i publikacja
 
-Otwórz istniejący Cloudora.xcodeproj w Xcode 16 lub skorzystaj z workflow Cloudora iOS. W Actions pobierz artefakt Cloudora-Modern-unsigned i rozpakuj ZIP. Tag v0.1.0-alpha publikuje prerelease po przejściu testów i walidacji binarium. Numer marketingowy w Info.plist ma format Apple 0.1.0. Numer kompilacji odróżnia kolejne paczki. Tag oraz nazwa IPA opisują kanał alpha.
+Otwórz istniejący Cloudora.xcodeproj w Xcode 16 lub skorzystaj z workflow Cloudora iOS. W Actions pobierz artefakt Cloudora-Modern-unsigned i rozpakuj ZIP. Tag v0.1.1-alpha publikuje prerelease po przejściu testów i walidacji binarium. Numer marketingowy w Info.plist ma format Apple 0.1.1. Numer kompilacji odróżnia kolejne paczki. Tag oraz nazwa IPA opisują kanał alpha.
 
 GitHub Pages podaje wspólny katalog AltStore i Feather, a pliki IPA pobierane są z GitHub Releases. Do Nginx rozpakuj artefakt Nginx-source, zachowaj poprzednie pliki apps/ i wygeneruj adresy dla własnego hosta:
 
 ```sh
-python3 scripts/source.py Cloudora-0.1.0-alpha.ipa --label 0.1.0-alpha --base https://cloudora.example.org --notes "Pierwsza Alpha"
+python3 scripts/source.py Cloudora-0.1.1-alpha.ipa --label 0.1.1-alpha --base https://cloudora.example.org --notes "Kosz i wersje"
 ```
 
 Dopasuj domenę i certyfikaty w deploy/cloudora.conf. Pliki kluczy podpisujących aplikacje pozostają na urządzeniu użytkownika.

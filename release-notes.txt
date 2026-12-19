@@ -1,1 +1,1 @@
-Pierwsza Alpha do testów na urządzeniu. Lista i siatka, zbiorowe zapisywanie offline, pomiar transferów, historia oraz diagnostyka Nextcloud. IPA ARM64 do własnego podpisu dla iOS 15.0 lub nowszego.
+Cloudora Modern 0.1.1-alpha dodaje kosz Nextcloud z zaznaczaniem wielu pozycji oraz historię wersji z pobieraniem i przywracaniem. Trwałe operacje wymagają potwierdzenia. Wydanie testowe dla ARM64 i iOS 15.0+, IPA do własnego podpisania.

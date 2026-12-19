@@ -113,6 +113,7 @@ final class Workspace: ObservableObject {
     @Published var history = [String]()
     @Published var diagnostics = ""
     @Published var checking = false
+    @Published private(set) var recovery: RecoveryFeatures?
     @Published var quota: Profile.Quota?
     @Published var transfers = [Transfer]()
     @Published var presentation: Presentation?
@@ -144,6 +145,13 @@ final class Workspace: ObservableObject {
             case .favorites: return provider.capabilities.contains(.favorites)
             default: return true
             }
+        }
+    }
+
+    func detectRecovery() async {
+        do { recovery = try await api.recoveryFeatures() }
+        catch {
+            if !Task.isCancelled { recovery = nil }
         }
     }
 

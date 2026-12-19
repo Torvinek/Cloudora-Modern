@@ -1,6 +1,11 @@
 # Historia zmian
 
-## Rozwój po 0.1.0
+## 0.1.1-alpha
+
+- Dodano kosz Nextcloud z wyborem wielu pozycji, przywracaniem oraz potwierdzanym usuwaniem i opróżnianiem. Dostępność akcji zależy od możliwości serwera.
+- Dodano historię wersji z rozmiarem i datą wersji, eksportem i potwierdzanym przywracaniem.
+
+## 0.1.0-alpha
 
 - Dodano edytor UTF-8 z kolorowaniem składni, numerami wierszy, wyszukiwaniem i zamianą, cofaniem, wcięciami i podglądem offline.
 - Zapis do Nextcloud porównuje aktualną zawartość dokumentu i używa warunku If-Match. Po wykryciu konfliktu lokalny szkic pozostaje w edytorze.
