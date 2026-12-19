@@ -14,6 +14,16 @@
       "tintColor": "6366F1",
       "versions": [
         {
+          "version": "0.1.3",
+          "marketingVersion": "0.1.3-alpha",
+          "buildVersion": "47",
+          "date": "2026-12-19T18:35:02Z",
+          "size": 1417403,
+          "minOSVersion": "15.0",
+          "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.3-alpha/Cloudora-0.1.3-alpha.ipa",
+          "localizedDescription": "Cloudora Modern 0.1.3-alpha dodaje wspólną kolejkę transferów, kopiowania, przenoszenia, ZIP i sum kontrolnych. Można wstrzymywać zadania, ustawić 1–3 jednoczesne transfery i kopiować gotowe sumy kontrolne. Wydanie testowe dla ARM64 i iOS 15.0+."
+        },
+        {
           "version": "0.1.2",
           "marketingVersion": "0.1.2-alpha",
           "buildVersion": "43",
@@ -61,11 +71,11 @@
           "NSLocalNetworkUsageDescription": "Connect to your Nextcloud server on the local network."
         }
       },
-      "version": "0.1.2",
-      "versionDate": "2026-12-19T18:17:43Z",
-      "versionDescription": "Cloudora Modern 0.1.2-alpha dodaje skaner dokumentów i eksport PDF, więcej ustawień oraz lokalną blokadę 6-cyfrowym PIN-em z opcjonalnym Touch ID lub Face ID. Wydanie testowe dla ARM64 i iOS 15.0+.",
-      "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.2-alpha/Cloudora-0.1.2-alpha.ipa",
-      "size": 1381008
+      "version": "0.1.3",
+      "versionDate": "2026-12-19T18:35:02Z",
+      "versionDescription": "Cloudora Modern 0.1.3-alpha dodaje wspólną kolejkę transferów, kopiowania, przenoszenia, ZIP i sum kontrolnych. Można wstrzymywać zadania, ustawić 1–3 jednoczesne transfery i kopiować gotowe sumy kontrolne. Wydanie testowe dla ARM64 i iOS 15.0+.",
+      "downloadURL": "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.3-alpha/Cloudora-0.1.3-alpha.ipa",
+      "size": 1417403
     }
   ],
   "news": [],
