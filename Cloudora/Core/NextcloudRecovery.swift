@@ -38,6 +38,12 @@ struct FileVersion: Identifiable {
     let label: String?
 }
 
+struct VersionHistory {
+    let currentDate: Date?
+    let currentSize: Int64?
+    let previous: [FileVersion]
+}
+
 extension Nextcloud {
     private var trashRoot: URL {
         dav.appendingPathComponent("trashbin").appendingPathComponent(account.uid, isDirectory: true)
@@ -81,18 +87,40 @@ extension Nextcloud {
         try await recoveryRequest("DELETE", url: trashRoot.appendingPathComponent("trash"))
     }
 
-    func versions(for fileID: String) async throws -> [FileVersion] {
+    func versions(for fileID: String, path: String) async throws -> VersionHistory {
         let folder = try versionFolder(fileID)
         let props = "<d:getlastmodified/><d:getcontentlength/><nc:version-label/>"
-        return try await recoveryList(at: folder, properties: props).map {
-            let timestamp = Int64($0.name).map { Date(timeIntervalSince1970: Double($0)) }
-            return FileVersion(id: $0.name, date: timestamp ?? $0.modified, size: $0.recovery?.size,
-                               label: $0.recovery?.versionLabel)
+        async let snapshot = currentVersion(at: path, fileID: fileID)
+        async let listed = recoveryList(at: folder, properties: props)
+        let (current, rows) = try await (snapshot, listed)
+        guard let modified = current.modified else { throw CloudError.response }
+
+        // Nextcloud includes the live file in this listing, with no archived content to fetch.
+        let previous = rows.compactMap { row -> FileVersion? in
+            let timestamp = Int64(row.name).map { Date(timeIntervalSince1970: Double($0)) }
+            let date = row.modified ?? timestamp
+            guard date != modified else { return nil }
+            return FileVersion(id: row.name, date: date, size: row.recovery?.size,
+                               label: row.recovery?.versionLabel)
         }.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+        return VersionHistory(currentDate: modified, currentSize: current.recovery?.size, previous: previous)
+    }
+
+    private func currentVersion(at path: String, fileID: String) async throws -> Entry {
+        let parts = path.split(separator: "/")
+        guard let name = parts.last else { throw CloudError.name }
+        let parent = parts.dropLast().joined(separator: "/")
+        let parentURL = try Paths.file(root, parent)
+        let items = try await recoveryList(at: Paths.file(root, path), properties:
+            "<d:getlastmodified/><d:getcontentlength/><oc:fileid/>", depth: "0", relativeTo: parentURL)
+        guard let file = items.first(where: { $0.name == name }), file.details?.fileID == fileID else {
+            throw CloudError.http(409)
+        }
+        return file
     }
 
     func restoreVersion(_ id: String, for fileID: String) async throws {
-        try await restore(from: versionFolder(fileID), id: id, below: versionsRoot)
+        try await restore(from: versionFolder(fileID), id: id, below: versionsRoot, destinationName: "target")
     }
 
     func downloadVersion(_ id: String, for fileID: String, to file: URL) async throws {
@@ -109,29 +137,30 @@ extension Nextcloud {
             .appendingPathComponent(fileID, isDirectory: true)
     }
 
-    private func recoveryList(at url: URL, properties: String) async throws -> [Entry] {
+    private func recoveryList(at url: URL, properties: String, depth: String = "1",
+                              relativeTo root: URL? = nil) async throws -> [Entry] {
         var r = try request(url, "PROPFIND")
-        r.setValue("1", forHTTPHeaderField: "Depth")
+        r.setValue(depth, forHTTPHeaderField: "Depth")
         r.setValue("application/xml; charset=utf-8", forHTTPHeaderField: "Content-Type")
         r.httpBody = Data("<d:propfind \(DAV.namespaces) xmlns:nc=\"http://nextcloud.org/ns\"><d:prop>\(properties)</d:prop></d:propfind>".utf8)
         let (tmp, response) = try await HTTP.session.download(for: r)
         defer { try? FileManager.default.removeItem(at: tmp) }
         guard try HTTP.check(response) == 207 else { throw CloudError.response }
         let data = try Data(contentsOf: tmp, options: .mappedIfSafe)
-        return try MultiStatus(root: url, recovery: true).read(data).filter { $0.parent.isEmpty }
+        return try MultiStatus(root: root ?? url, recovery: true).read(data).filter { $0.parent.isEmpty }
     }
 
-    private func restore(from source: URL, id: String, below root: URL) async throws {
+    private func restore(from source: URL, id: String, below root: URL, destinationName: String? = nil) async throws {
         try Paths.validate(id)
-        let dest = try Paths.file(root.appendingPathComponent("restore", isDirectory: true), id)
+        let dest = try Paths.file(root.appendingPathComponent("restore", isDirectory: true), destinationName ?? id)
         try await recoveryRequest("MOVE", url: Paths.file(source, id), destination: dest)
     }
 
     private func recoveryRequest(_ method: String, url: URL, destination: URL? = nil) async throws {
         var r = try request(url, method)
         if let destination = destination {
+            // Restore targets are virtual DAV nodes. Nextcloud resolves conflicts after MOVE.
             r.setValue(destination.absoluteString, forHTTPHeaderField: "Destination")
-            r.setValue("F", forHTTPHeaderField: "Overwrite")
         }
         let (data, response) = try await HTTP.session.data(for: r)
         if try HTTP.check(response) == 207 { _ = try MultiStatus(root: url, writing: true).read(data) }

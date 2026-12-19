@@ -165,7 +165,7 @@ struct VersionPanel: View {
     let file: Entry
     let fileID: String
     @Environment(\.dismiss) private var dismiss
-    @State private var versions = [FileVersion]()
+    @State private var history: VersionHistory?
     @State private var pending: FileVersion?
     @State private var loading = true
     @State private var working = false
@@ -178,15 +178,15 @@ struct VersionPanel: View {
             List {
                 Section(header: Text("recoverCurrent")) {
                     Text(file.name)
-                    metadata(date: file.modified, size: file.size)
+                    metadata(date: history?.currentDate ?? file.modified, size: history?.currentSize ?? file.size)
                 }
                 if loading || working { ProgressView() }
                 if let error = error {
                     Text(error).foregroundColor(.red)
                     Button("retry") { Task { await load() } }.disabled(working)
                 }
-                if versions.isEmpty && !loading && error == nil { Text("recoverNoVersions").foregroundColor(.secondary) }
-                ForEach(versions) { version in
+                if history?.previous.isEmpty == true && !loading && error == nil { Text("recoverNoVersions").foregroundColor(.secondary) }
+                ForEach(history?.previous ?? []) { version in
                     VStack(alignment: .leading, spacing: 5) {
                         if let label = version.label { Text(label).font(.headline) }
                         else if version.date == nil { Text(version.id).font(.headline) }
@@ -233,7 +233,7 @@ struct VersionPanel: View {
         loading = true
         error = nil
         defer { loading = false }
-        do { versions = try await model.api.versions(for: fileID) }
+        do { history = try await model.api.versions(for: fileID, path: file.path) }
         catch { if !Task.isCancelled { self.error = message(error) } }
     }
 
