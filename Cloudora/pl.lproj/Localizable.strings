@@ -241,3 +241,16 @@
 "pinBiometricsFallback" = "Nie udało się potwierdzić biometrii. Użyj PIN-u Cloudory.";
 "pinEnterHint" = "Wpisz 6-cyfrowy PIN Cloudory.";
 "pinBiometricsRetry" = "Ponów Touch ID lub Face ID";
+"pinFaceID" = "Face ID";
+"pinTouchID" = "Touch ID";
+"pinBiometricsAvailabilityHint" = "iOS nie udostępnił biometrii. Sprawdź uprawnienia Cloudory i ustawienia Face ID lub Touch ID.";
+"pinBiometricsNotEnrolled" = "Najpierw skonfiguruj Face ID lub Touch ID w ustawieniach iOS.";
+"pinBiometricsLocked" = "Biometria jest zablokowana przez iOS. Odblokuj telefon jego kodem i spróbuj ponownie.";
+"pinBiometricsNeedPasscode" = "Biometria wymaga ustawionego kodu telefonu.";
+"pinBiometricsChanged" = "Konfiguracja biometrii się zmieniła. Odblokuj Cloudorę PIN-em i włącz biometrię ponownie.";
+"pinBiometricSettings" = "Odblokowywanie biometryczne";
+"pinSetupFirst" = "Ustaw i zapisz 6-cyfrowy PIN. Potem możesz włączyć Face ID lub Touch ID.";
+"pinAppSettings" = "Otwórz ustawienia Cloudory w iOS";
+"pinBiometricExplanation" = "Po włączeniu aplikacja najpierw użyje biometrii, a po nieudanej próbie pokaże PIN.";
+"pinDigitsPlaceholder" = "6 cyfr";
+"pinSaved" = "PIN zapisany.";

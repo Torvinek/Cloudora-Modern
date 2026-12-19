@@ -61,11 +61,14 @@ final class BrowserReturnTests: XCTestCase {
         XCTAssertTrue(pin.waitForExistence(timeout: 15))
         pin.tap()
         pin.typeText("471826")
+        XCTAssertFalse(app.buttons["tab-settings"].isHittable)
+        XCTAssertFalse(app.switches["pin-biometric-toggle"].isEnabled)
         let confirmation = app.secureTextFields["pinConfirm"]
         confirmation.tap()
         confirmation.typeText("471826")
         app.buttons["Set PIN"].tap()
         XCTAssertTrue(app.secureTextFields["pinCurrent"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.switches["pin-biometric-toggle"].exists)
         app.terminate()
         app.launch()
         let locked = app.secureTextFields["app-pin-unlock"]

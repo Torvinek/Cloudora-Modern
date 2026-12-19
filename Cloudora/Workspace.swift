@@ -104,6 +104,7 @@ final class Workspace: ObservableObject {
     @Published private(set) var transfers = [Transfer]()
     @Published var presentation: Presentation?
     @Published var media: PlaybackSelection?
+    @Published var showsPinSettings = false
     @Published private(set) var playbackHistory = [PlaybackBookmark]()
     @Published var preparing = 0
     @Published var changing = false

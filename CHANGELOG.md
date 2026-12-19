@@ -1,5 +1,11 @@
 # Historia zmian
 
+## 0.1.6-alpha
+
+- Ustawianie PIN-u zajmuje pełny ekran nawigacji bez dolnego paska. Pola pokazują, że potrzebne są dwie zgodne wartości po sześć cyfr.
+- Ekran biometrii wyświetla nazwę Face ID lub Touch ID, instrukcję konfiguracji przed zapisaniem PIN-u oraz komunikaty o braku konfiguracji, uprawnienia lub blokadzie po stronie iOS.
+- Na iOS 18+ aplikacja obsługuje aktualny stan biometrii z LocalAuthentication. Maskowanie podglądu nie przejmuje aktywnego okna podczas komunikatu systemowego.
+
 ## 0.1.5-alpha
 
 - Odświeżono ekran blokady Cloudory. Przy włączonej biometrii systemowy monit pojawia się automatycznie, a pole PIN po nieudanej lub anulowanej próbie.

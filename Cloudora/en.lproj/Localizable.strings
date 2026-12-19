@@ -241,3 +241,16 @@
 "pinBiometricsFallback" = "Biometric verification did not complete. Use your Cloudora PIN.";
 "pinEnterHint" = "Enter your six-digit Cloudora PIN.";
 "pinBiometricsRetry" = "Try Touch ID or Face ID again";
+"pinFaceID" = "Face ID";
+"pinTouchID" = "Touch ID";
+"pinBiometricsAvailabilityHint" = "iOS did not make biometrics available. Check the Cloudora permission and the Face ID or Touch ID settings.";
+"pinBiometricsNotEnrolled" = "Set up Face ID or Touch ID in iOS Settings first.";
+"pinBiometricsLocked" = "iOS has locked biometrics. Unlock your phone with its passcode, then try again.";
+"pinBiometricsNeedPasscode" = "Biometric unlock requires a device passcode.";
+"pinBiometricsChanged" = "Biometric enrollment changed. Unlock with your Cloudora PIN and enable biometrics again.";
+"pinBiometricSettings" = "Biometric unlock";
+"pinSetupFirst" = "Set and save a six-digit PIN. Then you can enable Face ID or Touch ID.";
+"pinAppSettings" = "Open Cloudora settings in iOS";
+"pinBiometricExplanation" = "Once enabled, Cloudora asks for biometrics first and offers your PIN after a failed attempt.";
+"pinDigitsPlaceholder" = "6 digits";
+"pinSaved" = "PIN saved.";

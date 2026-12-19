@@ -19,7 +19,7 @@ struct Preferences: View {
     var body: some View {
         Form {
             Section(header: Text("settingsPrivacy")) {
-                NavigationLink(destination: PinSettings()) {
+                NavigationLink(destination: PinSettings(workspace: model)) {
                     HStack {
                         Text("pinSettings")
                         Spacer()

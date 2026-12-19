@@ -7,8 +7,13 @@ final class AppPinLock: ObservableObject {
     private struct Record: Codable {
         let pin: String
         var biometricState: Data?
+        var biometricScheme: BiometricScheme?
         var failures = 0
         var blockedUntil: Date?
+    }
+
+    private enum BiometricScheme: String, Codable {
+        case legacy, domain
     }
 
     private struct Cover {
@@ -32,7 +37,7 @@ final class AppPinLock: ObservableObject {
     func scene(_ phase: ScenePhase) {
         switch phase {
         case .inactive:
-            if enabled || failedToLoad { cover(maskOnly: !locked) }
+            if (enabled || failedToLoad) && !locked { cover(maskOnly: true) }
         case .background:
             if enabled || failedToLoad {
                 if !locked {
@@ -40,7 +45,7 @@ final class AppPinLock: ObservableObject {
                     prompt.beginLock(enrolled: hasBiometrics)
                     problem = nil
                 }
-                cover(maskOnly: false)
+                cover(maskOnly: true)
             }
         case .active:
             if locked || failedToLoad {
@@ -80,7 +85,7 @@ final class AppPinLock: ObservableObject {
         guard PinCode.valid(pin) else { throw PinFailure.invalid }
         guard PinCode.matches(pin, confirm) else { throw PinFailure.mismatch }
         try verify(current)
-        try persist(Record(pin: pin, biometricState: record?.biometricState))
+        try persist(Record(pin: pin, biometricState: record?.biometricState, biometricScheme: record?.biometricScheme))
     }
 
     func disable(pin: String) throws {
@@ -89,20 +94,77 @@ final class AppPinLock: ObservableObject {
         uncover()
     }
 
+    func biometricAvailability() -> BiometricAvailability {
+        let context = LAContext()
+        var error: NSError?
+        let available = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
+        let label: String
+        switch context.biometryType {
+        case .faceID: label = "pinFaceID"
+        case .touchID: label = "pinTouchID"
+        default: label = "pinBiometrics"
+        }
+        let issue = available ? nil : Self.pinFailure(error)
+        return BiometricAvailability(label: label, issue: issue)
+    }
+
     func toggleBiometrics(_ flag: Bool) async throws {
         guard var current = record, !locked else { throw CloudError.permission }
         if flag {
-            let context = LAContext()
-            context.localizedFallbackTitle = ""
-            guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil),
-                  try await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: tr("pinBiometricReason")),
-                  let state = context.evaluatedPolicyDomainState, !locked
-            else { throw PinFailure.biometrics }
+            let context = try await authenticateBiometrically()
+            guard !locked else { throw PinFailure.biometricCancelled }
+            let scheme = Self.preferredScheme(context)
+            guard let state = Self.fingerprint(context, scheme: scheme) else { throw PinFailure.biometrics }
             current.biometricState = state
+            current.biometricScheme = scheme
         } else {
             current.biometricState = nil
+            current.biometricScheme = nil
         }
         try persist(current)
+    }
+
+    private func authenticateBiometrically() async throws -> LAContext {
+        let context = LAContext()
+        context.localizedFallbackTitle = ""
+        var availabilityError: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &availabilityError) else {
+            throw Self.pinFailure(availabilityError)
+        }
+        do {
+            guard try await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics,
+                                                    localizedReason: tr("pinBiometricReason")) else {
+                throw PinFailure.biometricFailed
+            }
+            return context
+        } catch { throw Self.pinFailure(error) }
+    }
+
+    private static func preferredScheme(_ context: LAContext) -> BiometricScheme {
+        if #available(iOS 18.0, *), context.domainState.biometry.stateHash != nil { return .domain }
+        return .legacy
+    }
+
+    private static func fingerprint(_ context: LAContext, scheme: BiometricScheme) -> Data? {
+        switch scheme {
+        case .legacy: return context.evaluatedPolicyDomainState
+        case .domain:
+            if #available(iOS 18.0, *) { return context.domainState.biometry.stateHash }
+            return nil
+        }
+    }
+
+    private static func pinFailure(_ error: Error?) -> PinFailure {
+        if let failure = error as? PinFailure { return failure }
+        guard let error = error as? LAError else { return .biometrics }
+        switch error.code {
+        case .biometryNotEnrolled: return .biometricNotEnrolled
+        case .biometryLockout: return .biometricLocked
+        case .passcodeNotSet: return .biometricPasscodeRequired
+        case .userCancel, .systemCancel, .appCancel, .userFallback: return .biometricCancelled
+        case .authenticationFailed: return .biometricFailed
+        default: return .biometrics
+        }
     }
 
     func unlock(_ pin: String) {
@@ -130,24 +192,23 @@ final class AppPinLock: ObservableObject {
         authenticating = true
         problem = nil
         defer { authenticating = false }
-        let context = LAContext()
-        context.localizedFallbackTitle = ""
         do {
-            guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) else {
-                throw PinFailure.biometrics
+            let context = try await authenticateBiometrically()
+            guard var current = record, current.biometricState == enrolled,
+                  Self.fingerprint(context, scheme: current.biometricScheme ?? .legacy) == enrolled
+            else { throw PinFailure.biometricChanged }
+            let scheme = Self.preferredScheme(context)
+            if let state = Self.fingerprint(context, scheme: scheme) {
+                current.biometricState = state
+                current.biometricScheme = scheme
             }
-            guard try await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: tr("pinBiometricReason")),
-                  context.evaluatedPolicyDomainState == enrolled else { throw PinFailure.biometrics }
-            if var current = record {
-                current.failures = 0
-                current.blockedUntil = nil
-                self.record = current
-                try persist(current)
-            }
+            current.failures = 0
+            current.blockedUntil = nil
+            try persist(current)
             completeUnlock()
         } catch {
             prompt.revealPIN()
-            problem = tr("pinBiometricsFallback")
+            problem = Self.pinFailure(error).errorDescription
         }
     }
 
@@ -198,45 +259,60 @@ final class AppPinLock: ObservableObject {
     private func cover(maskOnly: Bool) {
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             let id = ObjectIdentifier(scene)
-            if let cover = covers[id] {
-                if maskOnly { continue }
-                if let root = cover.window.rootViewController as? UIHostingController<PinCover>,
-                   root.rootView.maskOnly || root.rootView.keychain != failedToLoad { root.rootView = PinCover(lock: self, maskOnly: false, keychain: failedToLoad) }
+            let window: UIWindow
+            if let old = covers[id] {
+                window = old.window
+                if let root = window.rootViewController as? UIHostingController<PinCover>,
+                   root.rootView.maskOnly != maskOnly || root.rootView.keychain != failedToLoad {
+                    root.rootView = PinCover(lock: self, maskOnly: maskOnly, keychain: failedToLoad)
+                }
             } else {
                 let key = scene.windows.first(where: \.isKeyWindow)
-                let window = UIWindow(windowScene: scene)
+                window = UIWindow(windowScene: scene)
                 window.windowLevel = .alert + 1
                 window.rootViewController = UIHostingController(rootView: PinCover(lock: self, maskOnly: maskOnly, keychain: failedToLoad))
                 covers[id] = Cover(window: window, previous: key)
-                window.makeKeyAndVisible()
             }
-        }
-        if !maskOnly {
-            for cover in covers.values where cover.window.windowScene?.activationState == .foregroundActive {
-                if !cover.window.isKeyWindow { cover.window.makeKey() }
+            window.isUserInteractionEnabled = !maskOnly
+            window.isHidden = false
+            if !maskOnly && scene.activationState != .background && !window.isKeyWindow {
+                window.makeKey()
             }
         }
     }
 
     private func uncover() {
         for cover in covers.values {
+            let wasKey = cover.window.isKeyWindow
             cover.window.isHidden = true
-            cover.previous?.makeKey()
+            if wasKey { cover.previous?.makeKey() }
             cover.window.rootViewController = nil
         }
         covers.removeAll()
     }
 }
 
+struct BiometricAvailability {
+    let label: String
+    let issue: PinFailure?
+}
+
 enum PinFailure: Error, LocalizedError {
     case invalid, mismatch, incorrect, biometrics, wait(Int)
+    case biometricNotEnrolled, biometricLocked, biometricPasscodeRequired
+    case biometricCancelled, biometricFailed, biometricChanged
 
     var errorDescription: String? {
         switch self {
         case .invalid: return tr("pinSixDigits")
         case .mismatch: return tr("pinMismatch")
         case .incorrect: return tr("pinWrong")
-        case .biometrics: return tr("pinBiometricsUnavailable")
+        case .biometrics: return tr("pinBiometricsAvailabilityHint")
+        case .biometricNotEnrolled: return tr("pinBiometricsNotEnrolled")
+        case .biometricLocked: return tr("pinBiometricsLocked")
+        case .biometricPasscodeRequired: return tr("pinBiometricsNeedPasscode")
+        case .biometricCancelled, .biometricFailed: return tr("pinBiometricsFallback")
+        case .biometricChanged: return tr("pinBiometricsChanged")
         case .wait(let seconds): return String(format: tr("pinWait"), seconds)
         }
     }
@@ -323,19 +399,26 @@ private struct PinCover: View {
 }
 
 struct PinSettings: View {
+    private enum Field: Hashable { case current, pin, confirm }
+    @ObservedObject var workspace: Workspace
     @EnvironmentObject var lock: AppPinLock
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var phase
+    @FocusState private var focus: Field?
     @State private var current = ""
     @State private var pin = ""
     @State private var confirm = ""
     @State private var problem: String?
+    @State private var notice: String?
+    @State private var availability: BiometricAvailability?
     @State private var busy = false
 
     var body: some View {
         Form {
             Section(header: Text(lock.enabled ? "pinChange" : "pinSetup")) {
-                if lock.enabled { field("pinCurrent", text: $current) }
-                field("pinNew", text: $pin)
-                field("pinConfirm", text: $confirm)
+                if lock.enabled { field("pinCurrent", text: $current, focus: .current) }
+                field("pinNew", text: $pin, focus: .pin)
+                field("pinConfirm", text: $confirm, focus: .confirm)
                 Button(lock.enabled ? "pinChange" : "pinSetup") {
                     perform {
                         if lock.enabled { try lock.change(from: current, to: pin, confirm: confirm) }
@@ -346,39 +429,81 @@ struct PinSettings: View {
                     Button("pinDisable", role: .destructive) { perform { try lock.disable(pin: current) } }
                         .disabled(busy || current.count != 6)
                 }
+                if let notice = notice { Text(notice).font(.footnote).foregroundColor(.secondary) }
+                if let problem = problem { Text(problem).font(.footnote).foregroundColor(.red) }
             }
-            if lock.enabled {
-                Toggle("pinBiometrics", isOn: Binding(get: { lock.hasBiometrics }, set: { flag in
-                    guard !busy else { return }
-                    problem = nil
-                    busy = true
-                    Task {
-                        defer { busy = false }
-                        do { try await lock.toggleBiometrics(flag) }
-                        catch { problem = tr("pinBiometricsUnavailable") }
-                    }
-                })).disabled(busy)
-            }
-            if let problem = problem { Text(problem).font(.footnote).foregroundColor(.red) }
+            biometricSection
         }
         .navigationTitle("pinSettings")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItemGroup(placement: .keyboard) {
+            Spacer()
+            Button("done") { focus = nil }
+        }}
+        .onAppear { workspace.showsPinSettings = true; refreshAvailability() }
+        .onDisappear { workspace.showsPinSettings = false }
+        .onChange(of: phase) { if $0 == .active && !busy { refreshAvailability() } }
     }
 
-    private func field(_ key: String, text: Binding<String>) -> some View {
-        SecureField(tr(key), text: text)
-            .keyboardType(.numberPad)
-            .textContentType(nil)
-            .accessibilityIdentifier(key)
-            .onChange(of: text.wrappedValue) { text.wrappedValue = PinCode.digits($0) }
+    private var biometricSection: some View {
+        Section(header: Text("pinBiometricSettings")) {
+            Toggle(tr(availability?.label ?? "pinBiometrics"),
+                   isOn: Binding(get: { lock.hasBiometrics }, set: changeBiometrics))
+                .disabled(!lock.enabled || busy)
+                .accessibilityIdentifier("pin-biometric-toggle")
+            if !lock.enabled {
+                Text("pinSetupFirst").font(.footnote).foregroundColor(.secondary)
+            } else if let issue = availability?.issue {
+                Text(issue.errorDescription ?? tr("pinBiometricsUnavailable"))
+                    .font(.footnote).foregroundColor(.secondary)
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    Button("pinAppSettings") { openURL(url) }
+                }
+            } else {
+                Text("pinBiometricExplanation").font(.footnote).foregroundColor(.secondary)
+            }
+        }
+    }
+
+    private func field(_ key: String, text: Binding<String>, focus fieldFocus: Field) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(tr(key)).font(.caption).foregroundColor(.secondary).accessibilityHidden(true)
+            SecureField(tr("pinDigitsPlaceholder"), text: text)
+                .keyboardType(.asciiCapableNumberPad)
+                .textContentType(nil)
+                .focused($focus, equals: fieldFocus)
+                .accessibilityLabel(tr(key))
+                .accessibilityIdentifier(key)
+                .onChange(of: text.wrappedValue) { text.wrappedValue = PinCode.digits($0) }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func refreshAvailability() { availability = lock.biometricAvailability() }
+
+    private func changeBiometrics(_ flag: Bool) {
+        guard lock.enabled && !busy else { return }
+        focus = nil
+        problem = nil
+        notice = nil
+        busy = true
+        Task {
+            defer { busy = false; refreshAvailability() }
+            do { try await lock.toggleBiometrics(flag) }
+            catch { problem = (error as? PinFailure)?.errorDescription ?? message(error) }
+        }
     }
 
     private func perform(_ action: () throws -> Void) {
         do {
             try action()
+            focus = nil
             current = ""
             pin = ""
             confirm = ""
             problem = nil
+            notice = lock.enabled ? tr("pinSaved") : nil
+            refreshAvailability()
         } catch {
             current = ""
             problem = (error as? PinFailure)?.errorDescription ?? message(error)

@@ -206,8 +206,10 @@ struct Home: View {
             }
             .navigationViewStyle(.stack)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            Divider()
-            tabBar
+            if !model.showsPinSettings {
+                Divider()
+                tabBar
+            }
         }
         .task { await model.refresh() }
         .task { await model.detectRecovery() }
@@ -246,6 +248,6 @@ struct Home: View {
         }
         .frame(maxWidth: 760)
         .frame(maxWidth: .infinity)
-        .background { Rectangle().fill(.regularMaterial).ignoresSafeArea(edges: .bottom) }
+        .background { Rectangle().fill(.regularMaterial).ignoresSafeArea(.container, edges: .bottom) }
     }
 }
