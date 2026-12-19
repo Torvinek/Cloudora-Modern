@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 enum ScanQuality: String, CaseIterable {
     case compact, standard, high

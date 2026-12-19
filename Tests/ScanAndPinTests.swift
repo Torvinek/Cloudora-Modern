@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 import XCTest
 @testable import Cloudora
 
@@ -14,6 +17,34 @@ final class ScanAndPinTests: XCTestCase {
         XCTAssertEqual(PinCode.delay(after: 5), 30)
         XCTAssertEqual(PinCode.delay(after: 15), 300)
     }
+
+    #if canImport(CoreGraphics) && canImport(ImageIO)
+    func testPDFHasTwoPagesWithRotatedLayout() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let context = try XCTUnwrap(CGContext(data: nil, width: 80, height: 120, bitsPerComponent: 8,
+                                             bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                             bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        context.setFillColor(red: 0.1, green: 0.5, blue: 0.9, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 80, height: 120))
+        let image = try XCTUnwrap(context.makeImage())
+        let source = folder.appendingPathComponent("source.jpg")
+        try ScanPDF.writeJPEG(image, to: source, quality: 0.9)
+        let first = ScanPage(file: source)
+        var second = ScanPage(file: source)
+        second.turns = 1
+        second.crop.left = 0.1
+        let target = folder.appendingPathComponent("output.pdf")
+        var progress = [Int]()
+        try ScanPDF.pdf(pages: [first, second], quality: .compact, to: target) { progress.append($0) }
+        let pdf = try XCTUnwrap(CGPDFDocument(target as CFURL))
+        XCTAssertEqual(pdf.numberOfPages, 2)
+        XCTAssertEqual(pdf.page(at: 1)?.getBoxRect(.mediaBox).width, CGFloat(595))
+        XCTAssertEqual(pdf.page(at: 2)?.getBoxRect(.mediaBox).width, CGFloat(842))
+        XCTAssertEqual(progress, [1, 2])
+    }
+    #endif
 
     func testCropAndQuarterTurnGeometry() {
         let crop = ScanCrop(left: 0.1, top: 0.2, right: 0.1, bottom: 0.2)

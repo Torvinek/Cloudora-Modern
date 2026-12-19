@@ -182,7 +182,7 @@ struct ScanComposer: View {
             let url = try workspace.store.stage(name)
             do {
                 let worker = Task.detached(priority: .utility) {
-                    try ScanRenderer.pdf(pages: snapshot, quality: quality, to: url) { count in
+                    try ScanPDF.pdf(pages: snapshot, quality: quality, to: url) { count in
                         Task { @MainActor in
                             fraction = Double(count) / Double(snapshot.count)
                         }
@@ -254,7 +254,7 @@ private struct ScanThumbnail: View {
         }.task(id: page.id) {
             let url = page.file
             image = await Task.detached(priority: .utility) {
-                ScanRenderer.thumbnail(url, maxPixels: 230).map { UIImage(cgImage: $0) }
+                ScanPDF.thumbnail(url, maxPixels: 230).map { UIImage(cgImage: $0) }
             }.value
         }
         .accessibilityHidden(true)
@@ -307,7 +307,7 @@ private struct CropScanPage: View {
             .task {
                 let url = page.file
                 image = await Task.detached(priority: .utility) {
-                    ScanRenderer.thumbnail(url, maxPixels: 650).map { UIImage(cgImage: $0) }
+                    ScanPDF.thumbnail(url, maxPixels: 650).map { UIImage(cgImage: $0) }
                 }.value
             }
         }.navigationViewStyle(.stack)
