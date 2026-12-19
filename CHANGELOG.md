@@ -4,6 +4,7 @@
 
 - Ustawianie i wpisywanie PIN-u używa klawiatury numerycznej wbudowanej w Cloudorę. Działa bez klawiatury systemowej.
 - Po sześciu cyfrach konfigurator przechodzi do następnego pola. Wpisane cyfry są osłonięte kropkami.
+- Ustawienia pokazują limit przypisany do konta w jednostkach Nextcloud. Limit ustawiony na 250 GB jest wyświetlany jako 250 GB.
 
 ## 0.1.6-alpha
 

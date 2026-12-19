@@ -30,12 +30,18 @@ struct Preferences: View {
             }
             Section(header: Text("storage")) {
                 Text(model.api.account.server.absoluteString).font(.footnote).foregroundColor(.secondary)
-                if let quota = model.quota, let used = quota.used {
-                    Text(ByteCountFormatter.string(fromByteCount: used, countStyle: .file)).font(.title2.bold())
-                    if let total = quota.total, total > 0 {
-                        ProgressView(value: min(1, max(0, Double(used) / Double(total))))
-                        Text(tr("total") + " " + ByteCountFormatter.string(fromByteCount: total, countStyle: .file))
-                    } else { Text("unlimited") }
+                if let quota = model.quota {
+                    if let used = quota.used {
+                        Text(Profile.Quota.formattedBytes(used)).font(.title2.bold())
+                    }
+                    if let limit = quota.limit {
+                        if let used = quota.used, limit > 0 {
+                            ProgressView(value: min(1, Double(used) / Double(limit)))
+                        }
+                        Text(String(format: tr("quotaLimit"), Profile.Quota.formattedBytes(limit)))
+                    } else {
+                        Text(quota.isUnlimited ? tr("unlimited") : tr("quotaUnavailable"))
+                    }
                 } else if model.loading { ProgressView() }
                 Button("refresh") { Task { await model.refresh() } }
             }

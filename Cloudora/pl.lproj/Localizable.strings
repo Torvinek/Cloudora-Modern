@@ -48,7 +48,8 @@
 "name" = "Nazwa";
 "save" = "Zapisz";
 "storage" = "Zajęte miejsce";
-"total" = "Łącznie";
+"quotaLimit" = "Limit konta %@";
+"quotaUnavailable" = "Serwer nie podał limitu konta";
 "unlimited" = "Bez stałego limitu";
 "accounts" = "Konta";
 "addAccount" = "Dodaj konto";

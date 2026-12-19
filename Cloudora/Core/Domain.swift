@@ -54,7 +54,25 @@ struct Profile: Decodable {
     let quota: Quota?
     struct Quota: Decodable {
         let used: Int64?
-        let total: Int64?
+        let limit: Int64?
+        let isUnlimited: Bool
+
+        private enum CodingKeys: String, CodingKey { case used, quota }
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            let rawUsed = try values.decodeIfPresent(Int64.self, forKey: .used)
+            used = rawUsed.flatMap { $0 >= 0 ? $0 : nil }
+            let quotaText = try? values.decode(String.self, forKey: .quota)
+            let bytes = (try? values.decode(Int64.self, forKey: .quota)) ?? quotaText.flatMap(Int64.init)
+            limit = bytes.flatMap { $0 >= 0 ? $0 : nil }
+            isUnlimited = bytes == -3 || quotaText == "none"
+        }
+
+        static func formattedBytes(_ bytes: Int64) -> String {
+            // Nextcloud calculates quotas in powers of 1024 and labels the units GB, MB, etc.
+            ByteCountFormatter.string(fromByteCount: bytes, countStyle: .binary)
+        }
     }
 }
 

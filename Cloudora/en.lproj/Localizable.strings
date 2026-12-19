@@ -48,7 +48,8 @@
 "name" = "Name";
 "save" = "Save";
 "storage" = "Storage used";
-"total" = "Total";
+"quotaLimit" = "Account limit %@";
+"quotaUnavailable" = "The server did not report an account limit";
 "unlimited" = "No fixed quota";
 "accounts" = "Accounts";
 "addAccount" = "Add account";

@@ -2,6 +2,28 @@ import XCTest
 @testable import Cloudora
 
 final class ServerTests: XCTestCase {
+    func testAccountQuotaUsesNextcloudUnits() throws {
+        let data = Data(#"{"used":1073741824,"total":214748364800,"quota":268435456000}"#.utf8)
+        let quota = try JSONDecoder().decode(Profile.Quota.self, from: data)
+        XCTAssertEqual(quota.limit, 250 * 1_073_741_824)
+        XCTAssertEqual(quota.used, 1_073_741_824)
+        XCTAssertEqual(Profile.Quota.formattedBytes(try XCTUnwrap(quota.limit)).prefix(3), "250")
+        XCTAssertFalse(quota.isUnlimited)
+    }
+
+    func testAccountQuotaDistinguishesUnlimitedAndMissingLimit() throws {
+        let responses = [
+            (#"{"used":0,"total":1073741824,"quota":-3}"#, true),
+            (#"{"used":0,"quota":"none"}"#, true),
+            (#"{"used":0,"total":1073741824}"#, false)
+        ]
+        for (response, isUnlimited) in responses {
+            let quota = try JSONDecoder().decode(Profile.Quota.self, from: Data(response.utf8))
+            XCTAssertNil(quota.limit)
+            XCTAssertEqual(quota.isUnlimited, isUnlimited)
+        }
+    }
+
     func testDisposableNextcloud() async throws {
         let env = ProcessInfo.processInfo.environment
         guard let address = env["CLOUDORA_TEST_SERVER"], let password = env["NC_TEST_PASSWORD"] else {
@@ -27,6 +49,7 @@ final class ServerTests: XCTestCase {
         XCTAssertTrue(provider.capabilities.contains(.favorites))
         let profile = try await api.profile()
         XCTAssertEqual(profile.id, "tester")
+        XCTAssertEqual(profile.quota?.limit, 250 * 1_073_741_824)
         let folder = "/Alpha " + UUID().uuidString
         try await provider.perform(.createFolder(folder))
         let local = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

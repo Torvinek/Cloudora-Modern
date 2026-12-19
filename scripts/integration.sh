@@ -31,6 +31,7 @@ for n in {1..120}; do
   if curl -fsS "$CLOUDORA_TEST_SERVER/status.php" 2>/dev/null | jq -e '.installed == true' >/dev/null; then break; fi
   sleep 2
 done
+docker exec -u www-data cloudora-test php occ user:setting tester files quota "250 GB"
 python3 -m venv "$RUNNER_TEMP/browser"
 source "$RUNNER_TEMP/browser/bin/activate"
 pip -q install selenium
