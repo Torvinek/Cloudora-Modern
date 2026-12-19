@@ -9,7 +9,11 @@
       "developerName": "Torvinek",
       "subtitle": "Your own Nextcloud on iOS",
       "localizedDescription": "Browse your files and photos, share links and keep selected files offline.",
-      "screenshotURLs": [],
+      "screenshotURLs": [
+        "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.8-alpha/pin.png",
+        "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.8-alpha/lock.png",
+        "https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.8-alpha/login.png"
+      ],
       "iconURL": "https://torvinek.github.io/Cloudora-Modern/icons/cloudora.png",
       "tintColor": "6366F1",
       "versions": [
