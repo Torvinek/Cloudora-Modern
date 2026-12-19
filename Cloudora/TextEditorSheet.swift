@@ -193,6 +193,7 @@ struct TextEditorSheet: View {
                     Button("textFontUp") { fontSize = min(28, fontSize + 1) }
                     Button("textFontDown") { fontSize = max(10, fontSize - 1) }
                 } label: { Label("actions", systemImage: "ellipsis.circle") }
+                .accessibilityIdentifier("code-actions")
                 .disabled(model.busy)
             }
         }

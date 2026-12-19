@@ -25,5 +25,20 @@ final class BrowserReturnTests: XCTestCase {
             app.buttons["tab-" + tab.lowercased()].firstMatch.tap()
             XCTAssertTrue(app.navigationBars[tab].waitForExistence(timeout: 10))
         }
+        let menu = app.buttons["file-actions:/sample.swift"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 15))
+        menu.tap()
+        app.buttons["Open in editor"].tap()
+        let editor = app.textViews["code-editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 15))
+        XCTAssertTrue((editor.value as? String)?.contains("let greeting") == true)
+        XCTAssertTrue(app.staticTexts["Read only"].exists)
+        app.buttons["code-actions"].tap()
+        app.buttons["Enable editing"].tap()
+        editor.tap()
+        editor.typeText("draft")
+        XCTAssertTrue((editor.value as? String)?.contains("draft") == true)
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 15))
     }
 }

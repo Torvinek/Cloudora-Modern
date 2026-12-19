@@ -131,7 +131,7 @@ struct Browser: View {
                     }.buttonStyle(.plain).contextMenu { actions(file) }
                     Menu { actions(file) } label: {
                         Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
-                    }.accessibilityLabel("actions").disabled(model.changing)
+                    }.accessibilityLabel("actions").accessibilityIdentifier("file-actions:" + file.path).disabled(model.changing)
                 }.padding(.leading, 12).padding(.trailing, 4).padding(.vertical, 9)
                 Divider().padding(.leading, 68)
             }
