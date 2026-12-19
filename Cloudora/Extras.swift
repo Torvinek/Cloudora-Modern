@@ -9,6 +9,7 @@ struct Preferences: View {
     @AppStorage("appearance") private var theme = "system"
     @AppStorage("accent") private var accent = "iris"
     @AppStorage("wifiOnly") private var wifiOnly = false
+    @AppStorage("parallelTransfers") private var parallelTransfers = 1
     @AppStorage("fileGrid") private var fileGrid = false
     @AppStorage("fileSort") private var fileSort = Ordering.byName.rawValue
     @AppStorage("showThumbnails") private var showThumbnails = true
@@ -17,6 +18,16 @@ struct Preferences: View {
     @State private var confirm = false
     var body: some View {
         Form {
+            Section(header: Text("settingsPrivacy")) {
+                NavigationLink(destination: PinSettings()) {
+                    HStack {
+                        Text("pinSettings")
+                        Spacer()
+                        Text(pinLock.enabled ? tr("detailYes") : tr("detailNo")).foregroundColor(.secondary)
+                    }
+                }.accessibilityIdentifier("settings-pin")
+                Text("privacy").font(.footnote).foregroundColor(.secondary)
+            }
             Section(header: Text("storage")) {
                 Text(model.api.account.server.absoluteString).font(.footnote).foregroundColor(.secondary)
                 if let quota = model.quota, let used = quota.used {
@@ -73,19 +84,13 @@ struct Preferences: View {
             }
             Section(header: Text("transfers")) {
                 Toggle("wifiOnly", isOn: $wifiOnly)
+                Picker("queueParallel", selection: $parallelTransfers) {
+                    ForEach(1...3, id: \.self) { Text(String($0)).tag($0) }
+                }.onChange(of: parallelTransfers) { _ in model.pump() }
                 Button("diagnose") { Task { await model.diagnose() } }.disabled(model.checking)
                 if !model.diagnostics.isEmpty { Text(model.diagnostics).font(.footnote) }
             }
-            Section(header: Text("settingsPrivacy")) {
-                NavigationLink(destination: PinSettings()) {
-                    HStack {
-                        Text("pinSettings")
-                        Spacer()
-                        Text(pinLock.enabled ? tr("detailYes") : tr("detailNo")).foregroundColor(.secondary)
-                    }
-                }
-                Text("privacy").font(.footnote).foregroundColor(.secondary)
-            }
+
         }
         .confirmationDialog("logoutConfirm", isPresented: $confirm, titleVisibility: .visible) {
             Button("logout", role: .destructive) { accounts.logout() }
@@ -95,46 +100,78 @@ struct Preferences: View {
 
 struct Transfers: View {
     @ObservedObject var model: Workspace
+
     var body: some View {
         List {
             if model.transfers.isEmpty { Text("noTransfers").foregroundColor(.secondary) }
             ForEach(model.transfers) { job in
-                HStack {
-                    Image(systemName: job.isUpload ? "arrow.up.circle.fill" : "arrow.down.circle.fill")
-                        .foregroundColor(.iris).font(.title2)
-                    VStack(alignment: .leading) {
-                        Text(job.path).lineLimit(2).truncationMode(.middle)
-                        Group {
-                            switch job.status {
-                            case .running:
-                                ProgressView()
-                                if job.rate > 0 {
-                                    Text(ByteCountFormatter.string(fromByteCount: Int64(job.rate), countStyle: .file) + "/s")
-                                    if let seconds = job.remaining { Text("≈ \(Int(seconds)) s") }
-                                }
-                            case .queued: Text("queued")
-                            case .done: Text("done")
-                            case .cancelled: Text("cancelled")
-                            case .failed(let reason): Text(reason).foregroundColor(.red)
-                            }
-                        }.font(.caption).foregroundColor(.secondary)
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: job.kind.symbol).foregroundColor(.iris).font(.title2)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(tr(job.kind.title)).font(.subheadline.weight(.semibold))
+                        Text(job.path).lineLimit(2).truncationMode(.middle).font(.caption)
+                        status(job)
                     }
-                    Spacer()
-                    if job.pending {
-                        Button("cancel") { model.cancel(job) }
-                    } else if job.status != .done {
-                        Button("retry") { model.retry(job) }
-                    } else if let url = job.result {
-                        Button("export") { model.presentation = Presentation(content: .export(url)) }
-                    }
-                }.buttonStyle(.borderless)
+                    Spacer(minLength: 0)
+                    controls(job)
+                }.padding(.vertical, 4)
             }
             if !model.history.isEmpty {
                 Section(header: Text("history")) {
                     ForEach(Array(model.history.enumerated()), id: \.offset) { _, value in Text(value).font(.caption) }
                 }
             }
-        }.toolbar { Button("clear") { model.clearFinished() } }
+        }.toolbar { Button("clear") { model.clearFinished() }.disabled(model.presentation != nil) }
+    }
+
+    private func status(_ job: Transfer) -> some View {
+        Group {
+            switch job.status {
+            case .queued: Text("queued")
+            case .held, .paused: Text("queuePaused")
+            case .cancelling: Text("queueCancelling")
+            case .running: progress(job)
+            case .done: Text("done")
+            case .cancelled: Text("cancelled")
+            case .failed(let reason): Text(reason).foregroundColor(.red)
+            }
+        }.font(.caption).foregroundColor(.secondary)
+    }
+
+    @ViewBuilder private func progress(_ job: Transfer) -> some View {
+        if let phase = job.phase { Text(tr(phase)) }
+        if let fraction = job.fraction {
+            ProgressView(value: fraction)
+            Text(fraction.formatted(.percent.precision(.fractionLength(0))))
+        } else { ProgressView() }
+        if job.rate > 0 && job.rate.isFinite {
+            Text(ByteCountFormatter.string(fromByteCount: Int64(min(job.rate, 1_000_000_000_000)), countStyle: .file) + "/s")
+            if let seconds = job.remaining, seconds.isFinite, seconds < 1_000_000_000 {
+                Text(String(format: tr("queueETA"), Int(ceil(seconds))))
+            }
+        }
+    }
+
+    @ViewBuilder private func controls(_ job: Transfer) -> some View {
+        if job.status != .cancelling && (job.pending || job.canRetry || job.result != nil || job.digest != nil) {
+            Menu {
+                if job.status == .held || job.status == .paused {
+                    Button("queueResume") { model.resume(job.id) }
+                }
+                if job.status == .queued || (job.status == .running && job.canPauseRunning) {
+                    Button("queuePause") { model.pause(job.id) }
+                }
+                if job.pending { Button("cancel", role: .destructive) { model.cancel(job.id) } }
+                if job.canRetry { Button("retry") { model.retry(job.id) } }
+                if let url = job.result {
+                    Button("export") { model.presentation = Presentation(content: .export(url)) }
+                }
+                if let digest = job.digest {
+                    Button("queueCopyChecksum") { UIPasteboard.general.string = digest }
+                }
+            } label: { Label("actions", systemImage: "ellipsis.circle").labelStyle(.iconOnly) }
+        }
     }
 }
 

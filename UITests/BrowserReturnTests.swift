@@ -42,7 +42,9 @@ final class BrowserReturnTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 15))
         app.buttons["Close"].tap()
         app.buttons["tab-settings"].tap()
-        app.staticTexts["PIN lock"].tap()
+        let settingsPin = app.buttons["settings-pin"]
+        XCTAssertTrue(settingsPin.waitForExistence(timeout: 20))
+        settingsPin.tap()
         let pin = app.secureTextFields["pinNew"]
         XCTAssertTrue(pin.waitForExistence(timeout: 15))
         pin.tap()

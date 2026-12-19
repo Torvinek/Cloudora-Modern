@@ -217,3 +217,12 @@
 "pinNew" = "New PIN";
 "pinConfirm" = "Repeat PIN";
 "pinDisable" = "Turn off PIN lock";
+"queueParallel" = "Concurrent transfers";
+"queuePreview" = "File preview";
+"queuePaused" = "Paused";
+"queueCancelling" = "Cancelling…";
+"queueResume" = "Resume";
+"queuePause" = "Pause";
+"queueETA" = "About %d s remaining";
+"queueCopyChecksum" = "Copy checksum";
+"queueNoActions" = "No further actions";

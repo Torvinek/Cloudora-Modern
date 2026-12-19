@@ -217,3 +217,12 @@
 "pinNew" = "Nowy PIN";
 "pinConfirm" = "Powtórz PIN";
 "pinDisable" = "Wyłącz blokadę PIN";
+"queueParallel" = "Jednoczesne transfery";
+"queuePreview" = "Podgląd pliku";
+"queuePaused" = "Wstrzymano";
+"queueCancelling" = "Anulowanie…";
+"queueResume" = "Wznów";
+"queuePause" = "Wstrzymaj";
+"queueETA" = "Pozostało około %d s";
+"queueCopyChecksum" = "Kopiuj sumę kontrolną";
+"queueNoActions" = "Brak dalszych działań";

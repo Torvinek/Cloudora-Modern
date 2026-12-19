@@ -1,5 +1,12 @@
 # Historia zmian
 
+## 0.1.3-alpha
+
+- Połączono transfery, operacje plikowe, ZIP i sumy kontrolne w jednej kolejce.
+- W ustawieniach można wybrać 1, 2 lub 3 jednoczesne transfery. Operacje ingerujące w te same ścieżki są wykonywane pojedynczo.
+- Dodano procent i szacowany czas dla transferów o znanej długości, pauzę kolejki oraz wznawianie aktywnego zadania, jeśli sesja wciąż trwa.
+- Przeniesiono blokadę PIN na początek Ustawień.
+
 ## 0.1.2-alpha
 
 - Dodano skaner dokumentów z importem zdjęć, kadrowaniem, obracaniem, zmianą kolejności i eksportem PDF.

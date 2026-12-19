@@ -1,1 +1,1 @@
-Cloudora Modern 0.1.2-alpha dodaje skaner dokumentów i eksport PDF, więcej ustawień oraz lokalną blokadę 6-cyfrowym PIN-em z opcjonalnym Touch ID lub Face ID. Wydanie testowe dla ARM64 i iOS 15.0+.
+Cloudora Modern 0.1.3-alpha dodaje wspólną kolejkę transferów, kopiowania, przenoszenia, ZIP i sum kontrolnych. Można wstrzymywać zadania, ustawić 1–3 jednoczesne transfery i kopiować gotowe sumy kontrolne. Wydanie testowe dla ARM64 i iOS 15.0+.

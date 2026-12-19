@@ -30,9 +30,9 @@ struct ArchiveSheet: View {
                             }
                         }
                         Button(model.request.packing ? tr("zipCreate") : tr("zipExtract")) {
-                            model.save(to: destination, name: name)
+                            if model.queue(to: destination, name: name) { dismiss() }
                         }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }.disabled(model.running || model.completion != nil)
+                    }.disabled(model.running)
                 }
                 if let members = model.members {
                     Section(header: Text("zipContents")) {
@@ -67,11 +67,7 @@ struct ArchiveSheet: View {
     @ViewBuilder private var status: some View {
         if model.running {
             Section {
-                if let percent = model.percent {
-                    ProgressView(value: percent) { Text(model.phase) }
-                } else {
-                    ProgressView(model.phase)
-                }
+                ProgressView(model.phase)
                 Button("cancel", role: .cancel) { model.cancel() }
             }
         }
@@ -81,12 +77,6 @@ struct ArchiveSheet: View {
                 if !model.running && !model.request.packing && model.members == nil {
                     Button("retry") { model.preview() }
                 }
-            }
-        }
-        if let completion = model.completion {
-            Section {
-                Label("done", systemImage: "checkmark.circle.fill")
-                Text(completion).foregroundColor(.secondary)
             }
         }
     }

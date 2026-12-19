@@ -74,20 +74,6 @@ enum SectionID: String, CaseIterable {
 
 enum Ordering: String, CaseIterable { case byName, byDate, bySize }
 
-struct Transfer: Identifiable {
-    enum Kind { case upload(URL), download(Entry), keep(Entry), preview(Entry) }
-    enum Status: Equatable { case queued, running, done, failed(String), cancelled }
-    let id = UUID()
-    let kind: Kind
-    let path: String
-    var status = Status.queued
-    var result: URL?
-    var rate: Double = 0
-    var remaining: Double?
-    var pending: Bool { status == .queued || status == .running }
-    var isUpload: Bool { if case .upload = kind { return true }; return false }
-}
-
 struct Presentation: Identifiable {
     enum Content { case preview(URL), export(URL), link(URL) }
     let id = UUID()
@@ -115,7 +101,7 @@ final class Workspace: ObservableObject {
     @Published var checking = false
     @Published private(set) var recovery: RecoveryFeatures?
     @Published var quota: Profile.Quota?
-    @Published var transfers = [Transfer]()
+    @Published private(set) var transfers = [Transfer]()
     @Published var presentation: Presentation?
     @Published var preparing = 0
     @Published var changing = false
@@ -123,8 +109,11 @@ final class Workspace: ObservableObject {
     private var loadedOffline = false
     private var navigation: Task<Void, Never>?
     private var generation = UUID()
-    private var worker: Task<Void, Never>?
-    private var activeID: UUID?
+    private var workers = [UUID: Task<Void, Never>]()
+    private var active = [UUID: OperationAccess]()
+    private var meters = [UUID: TransferMeter]()
+    private var checksumWaiters = [UUID: CheckedContinuation<String, Error>]()
+    private var listingReload: Task<Void, Never>?
 
     init(_ account: Account) {
         let nextcloud = Nextcloud(account: account)
@@ -229,24 +218,17 @@ final class Workspace: ObservableObject {
     }
 
     func change(_ mutation: StorageMutation) {
-        mutate { try await self.provider.perform(mutation) }
+        let path: String
+        switch mutation {
+        case .createFolder(let item), .delete(let item): path = item
+        case .copy(_, let target), .move(_, let target): path = target
+        }
+        enqueue(.mutation(mutation), path)
     }
 
     func toggleFavorite(_ item: Entry) {
         guard provider.capabilities.contains(.favorites) else { return }
-        mutate { try await self.api.setFavorite(!item.favorite, at: item.path) }
-    }
-
-    private func mutate(_ operation: @escaping () async throws -> Void) {
-        guard !changing else { return }
-        changing = true
-        Task {
-            defer { changing = false }
-            do {
-                try await operation()
-                await refresh()
-            } catch { self.error = message(error) }
-        }
+        enqueue(.favorite(item), item.path)
     }
 
     func share(_ item: Entry) {
@@ -268,23 +250,16 @@ final class Workspace: ObservableObject {
     }
 
     func checksum(_ item: Entry, algorithm: FileChecksum) async throws -> String {
-        preparing += 1
-        defer { preparing -= 1 }
-        let url: URL
-        let isTemporary = !offline
-        if isTemporary {
-            url = try store.stage(item.name)
-        } else {
-            url = store.file(item)
-        }
-        defer {
-            if isTemporary { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-        }
-        if isTemporary { try await provider.download(item.path, to: url, meter: nil) }
-        let worker = Task.detached(priority: .utility) { try algorithm.digest(of: url) }
+        let job = Transfer(kind: .checksum(item, algorithm, offline: offline), path: item.path)
         return try await withTaskCancellationHandler(operation: {
-            try await worker.value
-        }, onCancel: { worker.cancel() })
+            try Task.checkCancellation()
+            return try await withCheckedThrowingContinuation { continuation in
+                checksumWaiters[job.id] = continuation
+                submit(job)
+            }
+        }, onCancel: {
+            Task { @MainActor [weak self] in self?.cancel(job.id) }
+        })
     }
 
     func removeSaved(_ item: Entry) {
@@ -315,84 +290,243 @@ final class Workspace: ObservableObject {
     }
 
     func enqueue(_ kind: Transfer.Kind, _ path: String) {
-        transfers.append(Transfer(kind: kind, path: path))
+        submit(Transfer(kind: kind, path: path))
+    }
+
+    private func submit(_ job: Transfer) {
+        transfers.append(job)
         pump()
     }
 
-    private func pump() {
-        guard worker == nil, let next = transfers.first(where: { $0.status == .queued }) else { return }
-        activeID = next.id
-        update(next.id, .running)
-        worker = Task {
-            defer { worker = nil; activeID = nil; pump() }
+    func pump() {
+        let limit = UserDefaults.standard.object(forKey: "parallelTransfers") as? Int ?? 1
+        while let next = transfers.first(where: { $0.status == .queued }),
+              next.access.canStart(while: Array(active.values), limit: limit) {
+            active[next.id] = next.access
+            setStatus(next.id, .running)
+            workers[next.id] = Task {
+                let result: Result<Receipt, Error>
+                do { result = .success(try await execute(next)) }
+                catch { result = .failure(error) }
+                finish(next, with: result, cancelled: Task.isCancelled)
+                pump()
+            }
+        }
+    }
+
+    private enum Receipt {
+        case finished, preview(URL), export(URL), digest(String)
+    }
+
+    private func execute(_ next: Transfer) async throws -> Receipt {
+        try Task.checkCancellation()
+        switch next.kind {
+        case .upload(let src):
+            try await provider.upload(src, to: next.path, wifiOnly: uploadWiFiOnly(), meter: meter(next))
+            removeStaged(src)
+            return .finished
+        case .mutation(let mutation):
+            try await provider.perform(mutation)
+            return .finished
+        case .favorite(let file):
+            try await api.setFavorite(!file.favorite, at: file.path)
+            return .finished
+        case .archive(let work):
+            try await ArchiveExecutor(workspace: self) { [weak self] phase, fraction in
+                self?.report(next.id, phase: phase, fraction: fraction)
+            }.perform(work)
+            if let input = work.ownedSource { removeStaged(input) }
+            return .finished
+        case .checksum(let entry, let algorithm, let local):
+            return .digest(try await computeChecksum(next, entry: entry, algorithm: algorithm, local: local))
+        case .keep(let file), .preview(let file), .download(let file):
+            let url = try store.stage(file.name)
             do {
+                try await provider.download(file.path, to: url, meter: meter(next))
                 try Task.checkCancellation()
-                let meter = TransferMeter { [weak self] rate, eta in
-                    Task { @MainActor in
-                        guard let self = self, let i = self.transfers.firstIndex(where: { $0.id == next.id && $0.status == .running }) else { return }
-                        self.transfers[i].rate = rate
-                        self.transfers[i].remaining = eta
-                    }
-                }
                 switch next.kind {
-                case .upload(let src):
-                    let wifiOnly = try uploadWiFiOnly()
-                    try await provider.upload(src, to: next.path, wifiOnly: wifiOnly, meter: meter)
-                    try? FileManager.default.removeItem(at: src)
-                    update(next.id, .done)
-                    if !transfers.contains(where: { $0.isUpload && $0.pending }) { await refresh() }
-                case .keep(let file), .preview(let file), .download(let file):
-                    let url = try store.stage(file.name)
-                    try await provider.download(file.path, to: url, meter: meter)
-                    switch next.kind {
-                    case .keep:
-                        try store.save(url, entry: file)
-                        update(next.id, .done)
-                        let disk = store
-                        saved = await Task.detached { disk.saved() }.value
-                        if offline { entries = saved }
-                    case .preview:
-                        update(next.id, .done, url)
-                        if presentation == nil { presentation = Presentation(content: .preview(url)) }
-                    default:
-                        update(next.id, .done, url)
-                        if presentation == nil { presentation = Presentation(content: .export(url)) }
-                    }
+                case .keep:
+                    let disk = store
+                    try await Task.detached(priority: .utility) { try disk.save(url, entry: file) }.value
+                    removeStaged(url)
+                    saved.removeAll { $0.path == file.path }
+                    saved.append(file)
+                    if offline { entries = saved }
+                    return .finished
+                case .preview: return .preview(url)
+                default: return .export(url)
                 }
             } catch {
-                if Task.isCancelled { update(next.id, .cancelled) }
-                else { update(next.id, .failed(message(error))); self.error = message(error) }
+                removeStaged(url)
+                throw error
             }
         }
     }
 
-    private func update(_ id: UUID, _ status: Transfer.Status, _ result: URL? = nil) {
-        if let i = transfers.firstIndex(where: { $0.id == id }) {
-            transfers[i].status = status
-            transfers[i].result = result
-            let outcome: String
-            switch status {
-            case .done: outcome = tr("done")
-            case .cancelled: outcome = tr("cancelled")
-            case .failed(let reason): outcome = reason
-            default: return
+    private func computeChecksum(_ job: Transfer, entry: Entry, algorithm: FileChecksum, local: Bool) async throws -> String {
+        let url = local ? store.file(entry) : try store.stage(entry.name)
+        defer { if !local { removeStaged(url) } }
+        if !local { try await provider.download(entry.path, to: url, meter: meter(job)) }
+        report(job.id, phase: "fileChecksum", fraction: 0)
+        let digest = Task.detached(priority: .utility) { [weak self] in
+            try algorithm.digest(of: url) { progress in
+                Task { @MainActor in self?.report(job.id, stats: progress, phase: "fileChecksum") }
             }
-            history.insert(Date().formatted() + " · " + transfers[i].path + " · " + outcome, at: 0)
-            history = Array(history.prefix(100))
-            do { try store.record(history) } catch { self.error = message(error) }
+        }
+        return try await withTaskCancellationHandler(operation: {
+            try await digest.value
+        }, onCancel: { digest.cancel() })
+    }
+
+    private func meter(_ job: Transfer) -> TransferMeter {
+        let value = TransferMeter { [weak self] progress in
+            Task { @MainActor in
+                self?.report(job.id, stats: progress, phase: nil, canPause: job.canPauseNetwork)
+            }
+        }
+        meters[job.id] = value
+        return value
+    }
+
+    private func report(_ id: UUID, phase: String, fraction: Double?) {
+        guard let index = transfers.firstIndex(where: { $0.id == id && $0.status == .running }) else { return }
+        if transfers[index].phase == "zipUploading" && phase == "zipExtracting" { return }
+        transfers[index].phase = phase
+        transfers[index].fraction = fraction
+        transfers[index].rate = 0
+        transfers[index].remaining = nil
+    }
+
+    private func report(_ id: UUID, stats: OperationProgress, phase: String?, canPause: Bool = false) {
+        guard let index = transfers.firstIndex(where: { $0.id == id && $0.status == .running }) else { return }
+        if phase == nil && transfers[index].phase == "fileChecksum" { return }
+        transfers[index].fraction = stats.fraction
+        transfers[index].phase = phase
+        transfers[index].rate = stats.rate
+        transfers[index].remaining = stats.remaining
+        transfers[index].canPauseRunning = canPause
+    }
+
+    private func finish(_ job: Transfer, with result: Result<Receipt, Error>, cancelled: Bool) {
+        workers[job.id] = nil
+        active[job.id] = nil
+        meters[job.id] = nil
+        let waiter = checksumWaiters.removeValue(forKey: job.id)
+        switch result {
+        case .success(let receipt):
+            guard let index = transfers.firstIndex(where: { $0.id == job.id }) else { return }
+            switch receipt {
+            case .finished: break
+            case .digest(let digest):
+                transfers[index].digest = digest
+                waiter?.resume(returning: digest)
+            case .preview(let url):
+                transfers[index].result = url
+                if presentation == nil { presentation = Presentation(content: .preview(url)) }
+            case .export(let url):
+                transfers[index].result = url
+                if presentation == nil { presentation = Presentation(content: .export(url)) }
+            }
+            setStatus(job.id, .done)
+            if job.shouldRefresh { scheduleListingReload() }
+        case .failure(let cause):
+            waiter?.resume(throwing: cause)
+            if let zip = cause as? ZipProblem, case .partial = zip {
+                if let index = transfers.firstIndex(where: { $0.id == job.id }) { transfers[index].retryAllowed = false }
+                setStatus(job.id, .failed(message(cause)))
+                scheduleListingReload()
+            } else if cancelled || cause is CancellationError {
+                setStatus(job.id, .cancelled)
+                if job.shouldRefresh { scheduleListingReload() }
+            } else {
+                setStatus(job.id, .failed(message(cause)))
+                if waiter == nil { error = message(cause) }
+            }
         }
     }
 
-    func cancel(_ job: Transfer) {
-        if activeID == job.id { worker?.cancel() } else { update(job.id, .cancelled) }
+    private func scheduleListingReload() {
+        listingReload?.cancel()
+        listingReload = Task { [weak self] in
+            do { try await Task.sleep(nanoseconds: 300_000_000) } catch { return }
+            await self?.refresh()
+        }
     }
-    func retry(_ job: Transfer) { update(job.id, .queued); pump() }
+
+    private func setStatus(_ id: UUID, _ status: Transfer.Status) {
+        guard let index = transfers.firstIndex(where: { $0.id == id }) else { return }
+        transfers[index].status = status
+        if status != .running { transfers[index].canPauseRunning = false }
+        let outcome: String
+        switch status {
+        case .done: outcome = tr("done")
+        case .cancelled: outcome = tr("cancelled")
+        case .failed(let reason): outcome = reason
+        case .queued:
+            transfers[index].rate = 0
+            transfers[index].remaining = nil
+            transfers[index].fraction = nil
+            transfers[index].phase = nil
+            return
+        default: return
+        }
+        let job = transfers[index]
+        history.insert(Date().formatted() + " · " + tr(job.kind.title) + " · " + job.path + " · " + outcome, at: 0)
+        history = Array(history.prefix(100))
+        do { try store.record(history) } catch { self.error = message(error) }
+    }
+
+    func pause(_ id: UUID) {
+        guard let job = transfers.first(where: { $0.id == id }) else { return }
+        if job.status == .queued {
+            setStatus(id, .held)
+            pump()
+        } else if job.status == .running && meters[id]?.pause() == true {
+            setStatus(id, .paused)
+        }
+    }
+
+    func resume(_ id: UUID) {
+        guard let job = transfers.first(where: { $0.id == id }) else { return }
+        if job.status == .held {
+            setStatus(id, .queued)
+            pump()
+        } else if job.status == .paused {
+            setStatus(id, .running)
+            meters[id]?.resume()
+        }
+    }
+
+    func cancel(_ id: UUID) {
+        guard let job = transfers.first(where: { $0.id == id }), job.pending, job.status != .cancelling else { return }
+        if let worker = workers[id] {
+            setStatus(id, .cancelling)
+            worker.cancel()
+            meters[id]?.resume()
+        } else {
+            checksumWaiters.removeValue(forKey: id)?.resume(throwing: CancellationError())
+            setStatus(id, .cancelled)
+            pump()
+        }
+    }
+
+    func retry(_ id: UUID) {
+        guard let job = transfers.first(where: { $0.id == id }), job.canRetry else { return }
+        setStatus(id, .queued)
+        pump()
+    }
+
     func clearFinished() {
+        guard presentation == nil else { return }
         for job in transfers where !job.pending {
-            if case .upload(let url) = job.kind { try? FileManager.default.removeItem(at: url) }
-            if let url = job.result { try? FileManager.default.removeItem(at: url) }
+            if let input = job.stagedInput { removeStaged(input) }
+            if let result = job.result { removeStaged(result) }
         }
         transfers.removeAll { !$0.pending }
         do { try store.record([]); history.removeAll() } catch { self.error = message(error) }
+    }
+
+    private func removeStaged(_ url: URL) {
+        try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
     }
 }
