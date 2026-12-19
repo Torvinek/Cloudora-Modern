@@ -1,5 +1,11 @@
 # Historia zmian
 
+## 0.1.5-alpha
+
+- Dodano Cloudora Player z natywnymi kontrolkami, odtwarzaniem plików lokalnych i strumieniowaniem plików z Nextcloud po HTTPS.
+- Dodano wybór prędkości, wybór wyjścia AirPlay, zapisywanie pozycji i sekcję Kontynuuj oglądanie.
+- Jeśli serwer lub format nie pozwala na strumieniowanie, z menu Playera można pobrać plik albo otworzyć go w innej aplikacji.
+
 ## 0.1.4-alpha
 
 - Dolny pasek ma własne miejsce pod nawigacją. Formularz Ustawień i listy plików przewijają się w całości nad nim.

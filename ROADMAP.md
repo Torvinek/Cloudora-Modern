@@ -4,7 +4,7 @@
 |---|---|---|
 | 1 | Wspólny StorageProvider, kontrola uprawnień i regresja Nextcloud | Podstawy w kodzie. Nextcloud pozostaje jedynym providerem. |
 | 2 | Menedżer plików | Szczegóły, sumy kontrolne, ZIP, edytor, kosz, wersje, skaner i wspólna kolejka w kodzie. Trwałe wznawianie po zamknięciu aplikacji jest osobnym zadaniem. |
-| 3 | Cloudora Player | Odtwarzanie, kolejka, PiP, AirPlay, playlisty i zapamiętywanie pozycji. |
+| 3 | Cloudora Player | Pierwszy odtwarzacz AVKit, lokalne pliki, HTTPS Range, AirPlay i zapamiętywanie pozycji w kodzie. Kolejka muzyki, odtwarzanie w tle, PiP i playlisty pozostają do rozbudowy. |
 | 4 | Galeria | Grupowanie, przeglądanie pełnoekranowe i EXIF. |
 | 5 | MultiServer i standardowy WebDAV | Migracja konfiguracji kont oraz niezależny provider WebDAV. |
 | 6 | SMB2/3 | Wybór biblioteki i weryfikacja licencji, iOS 15, ARM64 i podpisu IPA. |

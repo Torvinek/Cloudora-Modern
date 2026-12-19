@@ -13,7 +13,9 @@ class RedirectPolicy: NSObject, URLSessionTaskDelegate {
 }
 
 enum HTTP {
-    static let session: URLSession = {
+    static let session = URLSession(configuration: configuration(), delegate: RedirectPolicy(), delegateQueue: nil)
+
+    static func configuration() -> URLSessionConfiguration {
         let c = URLSessionConfiguration.ephemeral
         c.urlCache = nil
         c.urlCredentialStorage = nil
@@ -21,8 +23,8 @@ enum HTTP {
         c.httpMaximumConnectionsPerHost = 4
         c.timeoutIntervalForRequest = 45
         c.timeoutIntervalForResource = 3600
-        return URLSession(configuration: c, delegate: RedirectPolicy(), delegateQueue: nil)
-    }()
+        return c
+    }
 
     @discardableResult
     static func check(_ response: URLResponse) throws -> Int {
@@ -216,6 +218,8 @@ struct Nextcloud {
         let (_, response) = try await HTTP.session.upload(for: r, fromFile: file, delegate: meter)
         try HTTP.check(response)
     }
+
+    func mediaRequest(for path: String) throws -> URLRequest { try request(Paths.file(root, path), "GET") }
 
     func download(_ path: String, to file: URL, meter: TransferMeter? = nil) async throws {
         try await download(request(Paths.file(root, path), "GET"), to: file, meter: meter)

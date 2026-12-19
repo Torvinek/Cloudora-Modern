@@ -1,1 +1,1 @@
-Cloudora Modern 0.1.4-alpha poprawia dolny pasek nawigacji. Ostatnie pozycje Ustawień można przewinąć i nacisnąć nad paskiem. Wydanie testowe dla ARM64 i iOS 15.0+.
+Cloudora Modern 0.1.5-alpha dodaje pierwszą wersję Cloudora Player z natywnym odtwarzaniem lokalnym, strumieniowaniem przez HTTP Range, AirPlay i zapamiętywaniem pozycji. Wydanie zawiera również poprawkę dolnego paska z 0.1.4-alpha. ARM64, iOS 15.0+, IPA do własnego podpisania.

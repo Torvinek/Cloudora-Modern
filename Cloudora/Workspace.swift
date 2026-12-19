@@ -103,6 +103,8 @@ final class Workspace: ObservableObject {
     @Published var quota: Profile.Quota?
     @Published private(set) var transfers = [Transfer]()
     @Published var presentation: Presentation?
+    @Published var media: PlaybackSelection?
+    @Published private(set) var playbackHistory = [PlaybackBookmark]()
     @Published var preparing = 0
     @Published var changing = false
     private let network = NWPathMonitor()
@@ -123,6 +125,7 @@ final class Workspace: ObservableObject {
         network.start(queue: DispatchQueue(label: "pl.torvin.cloudora.connectivity"))
         store.cleanTemp()
         history = store.history()
+        playbackHistory = store.mediaHistory()
     }
 
     deinit { network.cancel() }
@@ -269,8 +272,37 @@ final class Workspace: ObservableObject {
 
     func open(_ item: Entry) {
         if item.folder { navigate(.files, to: item.path) }
-        else if offline { presentation = Presentation(content: .preview(store.file(item))) }
+        else if item.mediaKind != nil { play(item) }
+        else { quickLook(item) }
+    }
+
+    func quickLook(_ item: Entry) {
+        if offline { presentation = Presentation(content: .preview(store.file(item))) }
         else { enqueue(.preview(item), item.path) }
+    }
+
+    func play(_ item: Entry, from downloaded: URL? = nil) {
+        if let downloaded = downloaded {
+            media = PlaybackSelection(file: item, origin: .local(downloaded))
+        } else if offline || saved.contains(where: {
+            $0.path == item.path && !item.etag.isEmpty && $0.etag == item.etag
+        }) {
+            media = PlaybackSelection(file: item, origin: .local(store.file(item)))
+        } else { media = PlaybackSelection(file: item, origin: .remote) }
+    }
+
+    func resumePosition(for file: Entry) -> Double {
+        playbackHistory.first { $0.path == file.path }?.position(for: file) ?? 0
+    }
+
+    func rememberPlayback(_ file: Entry, at seconds: Double, completed: Bool) {
+        guard seconds.isFinite, seconds >= 0 else { return }
+        guard seconds >= 3 || completed || playbackHistory.contains(where: { $0.path == file.path }) else { return }
+        playbackHistory.removeAll { $0.path == file.path }
+        playbackHistory.insert(PlaybackBookmark(path: file.path, mime: file.mime, revision: file.etag,
+                                                seconds: seconds, updated: Date(), completed: completed), at: 0)
+        playbackHistory = Array(playbackHistory.prefix(80))
+        try? store.recordMedia(playbackHistory)
     }
 
     func importFiles(_ urls: [URL], into folder: String) {
@@ -315,7 +347,7 @@ final class Workspace: ObservableObject {
     }
 
     private enum Receipt {
-        case finished, preview(URL), export(URL), digest(String)
+        case finished, preview(URL), export(URL), digest(String), playback(Entry, URL)
     }
 
     private func execute(_ next: Transfer) async throws -> Receipt {
@@ -339,7 +371,7 @@ final class Workspace: ObservableObject {
             return .finished
         case .checksum(let entry, let algorithm, let local):
             return .digest(try await computeChecksum(next, entry: entry, algorithm: algorithm, local: local))
-        case .keep(let file), .preview(let file), .download(let file):
+        case .keep(let file), .preview(let file), .download(let file), .playback(let file):
             let url = try store.stage(file.name)
             do {
                 try await provider.download(file.path, to: url, meter: meter(next))
@@ -354,6 +386,7 @@ final class Workspace: ObservableObject {
                     if offline { entries = saved }
                     return .finished
                 case .preview: return .preview(url)
+                case .playback: return .playback(file, url)
                 default: return .export(url)
                 }
             } catch {
@@ -422,10 +455,13 @@ final class Workspace: ObservableObject {
                 waiter?.resume(returning: digest)
             case .preview(let url):
                 transfers[index].result = url
-                if presentation == nil { presentation = Presentation(content: .preview(url)) }
+                if presentation == nil && media == nil { presentation = Presentation(content: .preview(url)) }
             case .export(let url):
                 transfers[index].result = url
-                if presentation == nil { presentation = Presentation(content: .export(url)) }
+                if presentation == nil && media == nil { presentation = Presentation(content: .export(url)) }
+            case .playback(let file, let url):
+                transfers[index].result = url
+                if presentation == nil && media == nil { play(file, from: url) }
             }
             setStatus(job.id, .done)
             if job.shouldRefresh { scheduleListingReload() }
@@ -517,7 +553,7 @@ final class Workspace: ObservableObject {
     }
 
     func clearFinished() {
-        guard presentation == nil else { return }
+        guard presentation == nil && media == nil else { return }
         for job in transfers where !job.pending {
             if let input = job.stagedInput { removeStaged(input) }
             if let result = job.result { removeStaged(result) }

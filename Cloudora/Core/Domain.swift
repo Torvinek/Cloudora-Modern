@@ -34,6 +34,7 @@ func message(_ error: Error) -> String {
         default: return tr("connectionError") + " (\(urlError.errorCode))"
         }
     }
+    if let media = error as? MediaProblem { return media.errorDescription ?? tr("operationError") }
     if let text = error as? TextProblem { return text.errorDescription ?? tr("operationError") }
     if let zip = error as? ZipProblem { return zip.errorDescription ?? tr("operationError") }
     return (error as? CloudError)?.errorDescription ?? tr("operationError")

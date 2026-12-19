@@ -226,3 +226,13 @@
 "queueETA" = "Pozostało około %d s";
 "queueCopyChecksum" = "Kopiuj sumę kontrolną";
 "queueNoActions" = "Brak dalszych działań";
+"playerUnsupported" = "Nie udało się odtworzyć pliku w natywnym odtwarzaczu iOS.";
+"playerRangeUnavailable" = "Serwer nie udostępnia poprawnych fragmentów pliku. Pobierz go do odtworzenia.";
+"playerChanged" = "Plik zmienił się w czasie odtwarzania. Otwórz go ponownie.";
+"playerBuffering" = "Buforowanie";
+"playerDownloadPlay" = "Pobierz i odtwórz";
+"playerOpenElsewhere" = "Otwórz w innej aplikacji";
+"playerAirPlayActive" = "AirPlay aktywny";
+"playerSpeed" = "Prędkość";
+"playerContinue" = "Kontynuuj oglądanie";
+"playerPlay" = "Odtwórz";

@@ -123,7 +123,7 @@ struct Transfers: View {
                     ForEach(Array(model.history.enumerated()), id: \.offset) { _, value in Text(value).font(.caption) }
                 }
             }
-        }.toolbar { Button("clear") { model.clearFinished() }.disabled(model.presentation != nil) }
+        }.toolbar { Button("clear") { model.clearFinished() }.disabled(model.presentation != nil || model.media != nil) }
     }
 
     private func status(_ job: Transfer) -> some View {
@@ -166,6 +166,7 @@ struct Transfers: View {
                 if job.pending { Button("cancel", role: .destructive) { model.cancel(job.id) } }
                 if job.canRetry { Button("retry") { model.retry(job.id) } }
                 if let url = job.result {
+                    if case .playback(let file) = job.kind { Button("playerPlay") { model.play(file, from: url) } }
                     Button("export") { model.presentation = Presentation(content: .export(url)) }
                 }
                 if let digest = job.digest {

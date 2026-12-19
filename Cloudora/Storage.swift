@@ -124,6 +124,22 @@ struct LocalStore: Sendable {
         try JSONEncoder().encode(entries).write(to: base.appendingPathComponent("history.json"), options: [.atomic, .completeFileProtection])
     }
 
+    func mediaHistory() -> [PlaybackBookmark] {
+        let file = base.appendingPathComponent("media.json")
+        guard let data = try? Data(contentsOf: file) else { return [] }
+        return (try? JSONDecoder().decode([PlaybackBookmark].self, from: data)) ?? []
+    }
+
+    func recordMedia(_ bookmarks: [PlaybackBookmark]) throws {
+        try prepare(base)
+        var folder = base
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try folder.setResourceValues(values)
+        try JSONEncoder().encode(bookmarks).write(to: base.appendingPathComponent("media.json"),
+                                                  options: [.atomic, .completeFileProtection])
+    }
+
     func history() -> [String] {
         guard let data = try? Data(contentsOf: base.appendingPathComponent("history.json")) else { return [] }
         return (try? JSONDecoder().decode([String].self, from: data)) ?? []

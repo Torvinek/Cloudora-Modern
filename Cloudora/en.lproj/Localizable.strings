@@ -226,3 +226,13 @@
 "queueETA" = "About %d s remaining";
 "queueCopyChecksum" = "Copy checksum";
 "queueNoActions" = "No further actions";
+"playerUnsupported" = "The native iOS player could not play this file.";
+"playerRangeUnavailable" = "The server did not return valid file ranges. Download the file to play it.";
+"playerChanged" = "The file changed during playback. Reopen it to try again.";
+"playerBuffering" = "Buffering";
+"playerDownloadPlay" = "Download and play";
+"playerOpenElsewhere" = "Open in another app";
+"playerAirPlayActive" = "AirPlay active";
+"playerSpeed" = "Speed";
+"playerContinue" = "Continue watching";
+"playerPlay" = "Play";

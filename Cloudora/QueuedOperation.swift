@@ -2,7 +2,7 @@ import Foundation
 
 struct Transfer: Identifiable {
     enum Kind {
-        case upload(URL), download(Entry), keep(Entry), preview(Entry)
+        case upload(URL), download(Entry), keep(Entry), preview(Entry), playback(Entry)
         case mutation(StorageMutation), favorite(Entry), archive(ArchiveWork)
         case checksum(Entry, FileChecksum, offline: Bool)
 
@@ -12,6 +12,7 @@ struct Transfer: Identifiable {
             case .download: return "download"
             case .keep: return "keep"
             case .preview: return "queuePreview"
+            case .playback: return "playerDownloadPlay"
             case .mutation(.createFolder): return "newFolder"
             case .mutation(.delete): return "delete"
             case .mutation(.copy): return "copy"
@@ -26,7 +27,7 @@ struct Transfer: Identifiable {
         var symbol: String {
             switch self {
             case .upload: return "arrow.up.circle.fill"
-            case .download, .keep, .preview: return "arrow.down.circle.fill"
+            case .download, .keep, .preview, .playback: return "arrow.down.circle.fill"
             case .archive: return "archivebox.fill"
             case .checksum: return "checkmark.shield"
             case .mutation(.delete): return "trash"
@@ -65,14 +66,14 @@ struct Transfer: Identifiable {
     var access: OperationAccess {
         switch kind {
         case .upload, .keep: return .file(path: path, writing: true)
-        case .download, .preview, .checksum: return .file(path: path, writing: false)
+        case .download, .preview, .playback, .checksum: return .file(path: path, writing: false)
         case .archive, .mutation, .favorite: return .exclusive
         }
     }
 
     var canPauseNetwork: Bool {
         switch kind {
-        case .upload, .download, .keep, .preview: return true
+        case .upload, .download, .keep, .preview, .playback: return true
         default: return false
         }
     }

@@ -17,6 +17,8 @@ struct Browser: View {
     @State private var picking = false
     @State private var gallery = false
     @State private var scanner = false
+    @State private var continuing = false
+    @State private var resumeFile: Entry?
     @State private var target = ""
     var body: some View {
         content
@@ -28,6 +30,12 @@ struct Browser: View {
         .fileImporter(isPresented: $picking, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             do { model.importFiles(try result.get(), into: target) }
             catch { model.error = message(error) }
+        }
+        .sheet(isPresented: $continuing, onDismiss: {
+            if let file = resumeFile { model.play(file) }
+            resumeFile = nil
+        }) {
+            ContinuePlayback(workspace: model) { resumeFile = $0 }
         }
         .sheet(isPresented: $scanner) { ScanComposer(workspace: model, folder: target) }
         .sheet(isPresented: $gallery) { Gallery(model: model, folder: target) }
@@ -162,6 +170,9 @@ struct Browser: View {
                 Picker("sort", selection: $model.order) {
                     ForEach(Ordering.allCases, id: \.self) { Text(tr($0.rawValue)).tag($0) }
                 }
+                if model.section == .files && !model.offline && model.playbackHistory.contains(where: \.resumable) {
+                    Button("playerContinue") { continuing = true }
+                }
                 if model.section == .files && !model.offline && model.recovery?.trash == true {
                     Button("recoverTrash") { trash = true }
                 }
@@ -196,6 +207,16 @@ struct Browser: View {
 
     @ViewBuilder private func actions(_ file: Entry) -> some View {
         Button("fileDetails") { details = file }
+        if file.mediaKind != nil {
+            Button("playerPlay") { model.play(file) }
+            Button("queuePreview") { model.quickLook(file) }
+        }
+        if file.looksLikeMedia {
+            Button("playerOpenElsewhere") {
+                if model.offline { model.presentation = Presentation(content: .export(model.store.file(file))) }
+                else { model.enqueue(.download(file), file.path) }
+            }
+        }
         if !file.folder, let language = TextLanguage(name: file.name) {
             Button("textOpen") { document = TextEditorRequest(entry: file, language: language, offline: model.offline) }
         }
