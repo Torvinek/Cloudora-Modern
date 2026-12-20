@@ -77,7 +77,8 @@ final class PlaybackModel: ObservableObject {
             }
 
             if !audioActive {
-                try AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+                let mode: AVAudioSession.Mode = selection.file.mediaKind == .audio ? .default : .moviePlayback
+                try AVAudioSession.sharedInstance().setCategory(.playback, mode: mode)
                 try AVAudioSession.sharedInstance().setActive(true)
                 audioActive = true
             }

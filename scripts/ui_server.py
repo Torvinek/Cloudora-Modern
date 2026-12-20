@@ -6,11 +6,13 @@ import wave
 import json
 import ssl
 import sys
+import time
 
 base = "https://localhost:8443/cloud"
 sample = "let greeting = \"Hello\"\n"
 revision = 1
 sample_path = "/cloud/remote.php/dav/files/test/sample.swift"
+queue_path = "/cloud/remote.php/dav/files/test/queue-test.txt"
 audio_path = "/cloud/remote.php/dav/files/test/sample.wav"
 next_audio_path = "/cloud/remote.php/dav/files/test/track-next.wav"
 dav_root = "/webdav/public/"
@@ -57,6 +59,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send("Cloudora UI test authorization", "text/plain")
         elif self.path == sample_path:
             self.send(sample, "text/plain", etag=revision)
+        elif self.path == queue_path:
+            time.sleep(20)
+            try:
+                self.send("Cloudora queue fixture", "text/plain")
+            except (BrokenPipeError, ConnectionResetError, ssl.SSLError):
+                pass
         elif self.path in tracks:
             self.send_audio(*tracks[self.path])
         elif self.path == "/cloud/status.php":
@@ -118,6 +126,9 @@ class Handler(BaseHTTPRequestHandler):
             <d:href>{sample_path}</d:href><d:propstat><d:prop>
             <d:resourcetype/><d:getcontenttype>text/plain</d:getcontenttype>
             <d:getcontentlength>{len(sample.encode())}</d:getcontentlength><d:getetag>"{revision}"</d:getetag>
+            </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+            <d:response><d:href>{queue_path}</d:href><d:propstat><d:prop>
+            <d:resourcetype/><d:getcontenttype>text/plain</d:getcontenttype><d:getcontentlength>22</d:getcontentlength>
             </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
             {audio_entries}</d:multistatus>""",
                       "application/xml", 207)

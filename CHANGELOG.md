@@ -1,5 +1,12 @@
 # Historia zmian
 
+## 2.0.0
+
+- Dodano konta SMB3 z wymaganym szyfrowaniem oraz SFTP z przypiętym kluczem hosta.
+- Dodano pomiar próbek pobierania z Nextcloud i WebDAV oraz profile kolejki LAN i WAN.
+- Kolejka przywraca przerwane wysyłanie, pobieranie i zapisy offline. Użytkownik może rozpocząć wybrany transfer od początku.
+- Skonfigurowano systemowy tryb odtwarzania dźwięku w tle.
+
 ## 1.9.1-alpha
 
 - Ustawienia pokazują osobne wyniki diagnostyki Nextcloud, OCS i WebDAV, w tym stan instalacji, wersję serwera i przyczynę błędu.

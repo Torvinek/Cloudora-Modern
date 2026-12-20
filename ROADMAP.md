@@ -4,7 +4,7 @@
 |---|---|---|
 | 1 | Wspólny StorageProvider, kontrola uprawnień i regresja Nextcloud | Wspólne operacje plikowe dla Nextcloud i WebDAV. |
 | 2 | Menedżer plików | Szczegóły, sumy kontrolne, ZIP, edytor, kosz, wersje, skaner i wspólna kolejka w kodzie. Kolejka przywraca wysyłanie, pobieranie i zapisy offline po zamknięciu aplikacji. |
-| 3 | Cloudora Player | AVKit, lokalne pliki, HTTPS Range, AirPlay, zapamiętywanie pozycji i kolejka muzyki. Odtwarzanie w tle, PiP i playlisty pozostają do rozbudowy. |
+| 3 | Cloudora Player | AVKit, lokalne pliki, HTTPS Range, AirPlay, zapamiętywanie pozycji i kolejka muzyki. Tryb audio w tle skonfigurowany. Pozostały test na urządzeniu, PiP i zapisane playlisty. |
 | 4 | MultiServer i standardowy WebDAV | Osobne konta WebDAV przez HTTPS, wspólne operacje na plikach i diagnostyka. |
 | 5 | SMB | Konta z szyfrowanym SMB3, operacje na plikach i transfery. Pozostały testy na fizycznym iPhonie. |
 | 6 | SFTP | Konta z przypiętym publicznym kluczem hosta, operacje na plikach i transfery. Pozostały testy na fizycznym iPhonie. |

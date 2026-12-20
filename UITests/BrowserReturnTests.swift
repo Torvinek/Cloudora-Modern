@@ -26,6 +26,7 @@ final class BrowserReturnTests: XCTestCase {
             XCTAssertTrue(app.navigationBars[tab].waitForExistence(timeout: 10))
         }
         addWebDAVAccountAndReturnToNextcloud(in: app)
+        verifyPendingTransferSurvivesRelaunch(in: app)
         let menu = app.buttons["file-actions:/sample.swift"]
         XCTAssertTrue(menu.waitForExistence(timeout: 15))
         menu.tap()
@@ -129,6 +130,21 @@ final class BrowserReturnTests: XCTestCase {
         first.tap()
         let back = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "sample.wav"), object: title)
         XCTAssertEqual(XCTWaiter.wait(for: [back], timeout: 10), .completed)
+    }
+
+    private func verifyPendingTransferSurvivesRelaunch(in app: XCUIApplication) {
+        let actions = app.buttons["file-actions:/queue-test.txt"]
+        XCTAssertTrue(actions.waitForExistence(timeout: 20))
+        actions.tap()
+        app.buttons["Download"].tap()
+        app.terminate()
+        app.launch()
+        let transfers = app.buttons["tab-transfers"]
+        XCTAssertTrue(transfers.waitForExistence(timeout: 30))
+        transfers.tap()
+        XCTAssertTrue(app.staticTexts["/queue-test.txt"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Paused"].exists)
+        app.buttons["tab-files"].tap()
     }
 
     private func addWebDAVAccountAndReturnToNextcloud(in app: XCUIApplication) {

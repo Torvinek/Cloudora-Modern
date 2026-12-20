@@ -1,4 +1,5 @@
-- W Ustawieniach znajdziesz niezależne wyniki diagnostyki stanu serwera Nextcloud, logowania przez OCS oraz dostępu przez WebDAV.
-- Diagnostyka pokazuje wersję serwera i stan instalacji. Rozróżnia między innymi błędy DNS, TLS, logowania i przekierowania.
-- Kod rozwojowy w repozytorium obejmuje sprawdzone połączenie z szyfrowanym udziałem SMB3 oraz walidację adresu i odcisku klucza SFTP. Aplikacja umożliwia obecnie dodawanie kont Nextcloud i WebDAV.
-- Wydanie testowe zawiera niepodpisane IPA ARM64 dla urządzeń z iOS 15.0 lub nowszym oraz sumę kontrolną SHA-256.
+- Połączenia z udziałami SMB3 wymagają szyfrowania. W SFTP przypinasz zaufany klucz publiczny hosta. Oba tryby obsługują listę plików, wysyłanie, pobieranie, kopiowanie, przenoszenie i usuwanie.
+- Pomiar pobierania próbuje maksymalnie 8 MiB z własnego serwera Nextcloud lub WebDAV. Profile LAN i WAN ustawiają limit jednoczesnych transferów.
+- Przerwane wysyłanie, pobieranie i zapisy offline wracają do kolejki po ponownym uruchomieniu. Wznowienie zaczyna plik od początku.
+- Włączono systemowy tryb odtwarzania dźwięku w tle. Długie odtwarzanie przy zablokowanym iPhonie wymaga testu na urządzeniu.
+- Niepodpisane IPA ARM64 dla urządzeń z iOS 15.0 lub nowszym jest dostępne razem z sumą SHA-256.
