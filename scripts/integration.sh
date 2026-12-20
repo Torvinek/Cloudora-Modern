@@ -35,7 +35,8 @@ docker exec -u www-data cloudora-test php occ user:setting tester files quota "2
 python3 -m venv "$RUNNER_TEMP/browser"
 source "$RUNNER_TEMP/browser/bin/activate"
 pip -q install selenium
-if ! swift test --filter ServerTests; then
+# Match the app's Swift 5 language mode for the AMSMB2 dependency on Linux.
+if ! swift test --build-system native -Xswiftc -swift-version -Xswiftc 5 --filter ServerTests; then
   sudo awk '$7 ~ /^\/cloud\/remote.php\/dav\/(trashbin|versions)\// {print $6, $7, $9}' /var/log/nginx/access.log
   exit 1
 fi

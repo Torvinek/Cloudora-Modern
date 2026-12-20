@@ -38,7 +38,8 @@ for n in {1..20}; do
     if bash -c '</dev/tcp/127.0.0.1/1445' 2>/dev/null; then break; fi
     sleep 1
 done
-if ! swift test --filter SMBShareTests; then
+# Match the app's Swift 5 language mode for the AMSMB2 dependency on Linux.
+if ! swift test --build-system native -Xswiftc -swift-version -Xswiftc 5 --filter SMBShareTests; then
     sudo tail -n 40 "$root/samba.log" || true
     exit 1
 fi
