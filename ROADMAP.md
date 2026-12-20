@@ -7,7 +7,7 @@
 | 3 | Cloudora Player | AVKit, lokalne pliki, HTTPS Range, AirPlay, zapamiętywanie pozycji i kolejka muzyki. Odtwarzanie w tle, PiP i playlisty pozostają do rozbudowy. |
 | 4 | MultiServer i standardowy WebDAV | Osobne konta WebDAV przez HTTPS, wspólne operacje na plikach i diagnostyka. |
 | 5 | SMB2/3 | Próba połączenia i odczytu folderu przez szyfrowane SMB3 w pakiecie Swift. Następnie integracja z aplikacją i test na urządzeniu. |
-| 6 | SFTP | Provider z weryfikacją klucza hosta i uwierzytelnianiem SSH. |
+| 6 | SFTP | Walidacja adresu i przypiętego odcisku klucza hosta. Kolejny krok to podłączenie biblioteki SSH i test z OpenSSH. |
 | 7 | Diagnostyka | Rozbudowane wyniki połączenia i status Nextcloud. |
 | 8 | Pomiary sieci | Test transferu i zweryfikowane profile LAN/WAN. |
 | 9 | Stabilizacja | Profilowanie na iPhonie 8 Plus, testy aktualizacji i podpisywania oraz kompilacja IPA. |
