@@ -104,7 +104,7 @@ final class ServerTests: XCTestCase {
         browser.waitUntilExit()
         XCTAssertEqual(browser.terminationStatus, 0)
         guard browser.terminationStatus == 0 else { throw CloudError.permission }
-        let credentials = try await flow.wait(for: url)
+        let credentials = try await flow.wait(for: url, until: Date().addingTimeInterval(45))
         XCTAssertNotEqual(credentials.appPassword, password)
         let api = Nextcloud(account: Account(server: url, login: credentials.loginName, password: credentials.appPassword, uid: "tester"))
         let provider: any StorageProvider = api.files
