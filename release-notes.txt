@@ -1,1 +1,4 @@
-Cloudora Modern 0.1.9-alpha dodaje kolejkę muzyki z bieżącej listy plików. Odtwarzacz automatycznie włącza następny utwór. W kolejce można wybrać utwór lub przejść do poprzedniego i następnego. Pobranie utworu z poziomu odtwarzacza zachowuje kolejkę. IPA ARM64 dla urządzeń z iOS 15 i nowszym.
+- Połączenie ze standardowym serwerem WebDAV przez HTTPS. Wybierz WebDAV przy dodawaniu konta i wpisz pełny adres folderu. Działają też własne porty i podkatalogi.
+- Konta Nextcloud i WebDAV mają oddzielne kopie offline. W obu trybach można przeglądać, wysyłać, pobierać, kopiować, przenosić i usuwać pliki.
+- Cloudora Player automatycznie przechodzi do następnego utworu. Utwory z bieżącej listy można wybierać w kolejce odtwarzania.
+- Niepodpisane IPA ARM64 dla urządzeń z iOS 15.0 lub nowszym. Paczka zawiera plik sumy kontrolnej SHA-256.

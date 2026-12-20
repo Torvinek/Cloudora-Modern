@@ -1,6 +1,6 @@
 # Historia zmian
 
-## W przygotowaniu (0.1.9-alpha)
+## 0.1.9-alpha
 
 - Dodano osobny tryb WebDAV przez HTTPS, także dla adresów z własnym portem i folderem. Dotychczasowe konta otwierają się jako Nextcloud.
 

@@ -19,9 +19,9 @@ Wybierz **WebDAV** podczas dodawania konta. Podaj pełny adres folderu WebDAV, n
 - Transfery działają kolejno w aktywnej aplikacji. Można je anulować i ponawiać. Przerwanie procesu usuwa kolejkę. Przy dużych plikach potrzebne jest wolne miejsce na urządzeniu. Kopie offline są migawkami i pozostają po usunięciu oryginału z serwera.
 - Aplikacja nie instaluje rozszerzenia File Provider ani usługi synchronizacji w tle. Nie wymaga grup aplikacji, push ani dodatkowych uprawnień podpisu.
 
-## Cloudora 0.1.8-alpha
+## Pobieranie Cloudory
 
-Pobierz [niepodpisane IPA](https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.8-alpha/Cloudora-0.1.8-alpha.ipa) i plik SHA-256 z tego samego wydania. Na Windowsie porównaj wynik polecenia `Get-FileHash .\Cloudora-0.1.8-alpha.ipa` z sumą z wydania. Ten sam pakiet ARM64 dla urządzeń przyjmują narzędzia podpisujące IPA. Przy podpisie zachowaj identyfikator pl.torvin.cloudora, jeśli pozwala na to Twój profil. Certyfikat i profil obsługuje lokalny instalator.
+Pobierz niepodpisane IPA i plik SHA-256 z [listy wydań](https://github.com/Torvinek/Cloudora-Modern/releases). Na Windowsie oblicz sumę IPA poleceniem `Get-FileHash` i porównaj ją z sumą z wydania. Ten sam pakiet ARM64 dla urządzeń przyjmują narzędzia podpisujące IPA. Przy podpisie zachowaj identyfikator pl.torvin.cloudora, jeśli pozwala na to Twój profil. Certyfikat i profil obsługuje lokalny instalator.
 
 **Feather.** W Library zaimportuj pobrany IPA z aplikacji Pliki. Wybierz Cloudorę, użyj Sign z certyfikatem i profilem obejmującym urządzenie, następnie wybierz Install przy podpisanej aplikacji. Jeśli iOS poprosi o tryb deweloperski, włącz go w ustawieniach urządzenia. Jailbreak nie jest wymagany.
 
