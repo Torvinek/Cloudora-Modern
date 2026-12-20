@@ -291,3 +291,9 @@
 "smbAddress" = "SMB share address";
 "smbConnectionFailed" = "Could not open the encrypted SMB3 share. Check the address, account and server settings.";
 "rawWiFiOnly" = "This protocol cannot guarantee Wi-Fi-only transfers. Upload was stopped.";
+
+"sftpHint" = "Connect to an SSH server. Paste its public host key from a trusted source.";
+"sftpAddress" = "SFTP address";
+"sftpHostKey" = "Public host key (OpenSSH)";
+"sftpInvalidKey" = "Enter the server’s public host key in OpenSSH format.";
+"sftpConnectionFailed" = "Could not verify or authenticate the SFTP connection. Check the trusted host key and account.";

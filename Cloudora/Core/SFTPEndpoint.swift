@@ -1,12 +1,14 @@
 import Foundation
+#if canImport(CryptoKit)
+import CryptoKit
+#endif
 
 struct SFTPEndpoint {
     let url: URL
-    private let expectedHostKey: Data
 
     var port: Int { url.port ?? 22 }
 
-    init(address: String, hostKeyFingerprint: String) throws {
+    init(address: String) throws {
         guard let parts = URLComponents(string: address.trimmingCharacters(in: .whitespacesAndNewlines)),
               parts.scheme?.lowercased() == "sftp", let host = parts.host, !host.isEmpty,
               parts.user == nil, parts.password == nil, parts.query == nil, parts.fragment == nil,
@@ -17,28 +19,45 @@ struct SFTPEndpoint {
             guard let name = segment.removingPercentEncoding else { throw CloudError.name }
             try Paths.validate(name)
         }
-        guard let fingerprint = Self.parseFingerprint(hostKeyFingerprint) else { throw HostKeyError.invalidFingerprint }
         self.url = url
-        expectedHostKey = fingerprint
     }
 
-    /// The SSH library supplies the fingerprint of the presented key before user authentication.
-    func verifyHostKey(_ fingerprint: String) throws {
-        guard Self.parseFingerprint(fingerprint) == expectedHostKey else { throw HostKeyError.unexpectedKey }
+    func path(_ relative: String, requiresChild: Bool = false) throws -> String {
+        let segments = relative.split(separator: "/").map(String.init)
+        guard !requiresChild || !segments.isEmpty else { throw CloudError.name }
+        for part in segments { try Paths.validate(part) }
+        let base = url.path.split(separator: "/").map(String.init) + segments
+        if url.path.hasPrefix("/") { return "/" + base.joined(separator: "/") }
+        return base.isEmpty ? "." : base.joined(separator: "/")
+    }
+}
+
+struct SFTPHostKey {
+    let line: String
+    private let bytes: Data
+
+    init(_ input: String) throws {
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let fields = trimmed.split(whereSeparator: \.isWhitespace)
+        let algorithms = ["ssh-ed25519", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521", "ssh-rsa"]
+        guard trimmed.rangeOfCharacter(from: .newlines) == nil,
+              fields.count >= 2, algorithms.contains(String(fields[0])),
+              fields[1].utf8.count <= 8192,
+              let data = Data(base64Encoded: String(fields[1])), !data.isEmpty
+        else { throw SFTPProblem.invalidKey }
+        line = fields.prefix(2).joined(separator: " ")
+        bytes = data
     }
 
-    private static func parseFingerprint(_ fingerprint: String) -> Data? {
-        let value = fingerprint.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard value.hasPrefix("SHA256:") else { return nil }
-        let base64 = String(value.dropFirst("SHA256:".count))
-        guard base64.utf8.count == 43,
-              let data = Data(base64Encoded: base64 + "="),
-              data.count == 32, data.base64EncodedString() == base64 + "="
-        else { return nil }
-        return data
+    #if canImport(CryptoKit)
+    var fingerprint: String {
+        "SHA256:" + Data(SHA256.hash(data: bytes)).base64EncodedString().replacingOccurrences(of: "=", with: "")
     }
+    #endif
+}
 
-    enum HostKeyError: Error, Equatable {
-        case invalidFingerprint, unexpectedKey
-    }
+enum SFTPProblem: Error, LocalizedError, Equatable {
+    case invalidKey, connection
+
+    var errorDescription: String? { tr(self == .invalidKey ? "sftpInvalidKey" : "sftpConnectionFailed") }
 }

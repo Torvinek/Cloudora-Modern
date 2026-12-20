@@ -291,3 +291,9 @@
 "smbAddress" = "Adres udziału SMB";
 "smbConnectionFailed" = "Nie udało się otworzyć szyfrowanego udziału SMB3. Sprawdź adres, konto i ustawienia serwera.";
 "rawWiFiOnly" = "Ten protokół nie gwarantuje przesyłania wyłącznie przez Wi-Fi. Wysyłanie zostało zatrzymane.";
+
+"sftpHint" = "Połącz się z serwerem SSH. Wklej publiczny klucz hosta z zaufanego źródła.";
+"sftpAddress" = "Adres SFTP";
+"sftpHostKey" = "Publiczny klucz hosta (OpenSSH)";
+"sftpInvalidKey" = "Wpisz publiczny klucz hosta w formacie OpenSSH.";
+"sftpConnectionFailed" = "Nie udało się zweryfikować połączenia SFTP lub zalogować. Sprawdź zaufany klucz hosta i dane konta.";

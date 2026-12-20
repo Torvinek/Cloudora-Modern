@@ -26,6 +26,7 @@ jobs:
       - uses: actions/checkout@v6
       - run: bash scripts/integration.sh
       - run: bash scripts/smb-integration.sh
+      - run: bash scripts/sftp-integration.sh
   build:
     runs-on: macos-15-intel
     timeout-minutes: 25

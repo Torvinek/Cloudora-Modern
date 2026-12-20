@@ -61,6 +61,7 @@ struct SignIn: View {
     @State private var address = "https://"
     @State private var login = ""
     @State private var password = ""
+    @State private var hostKey = ""
     @State private var manual = false
     @State private var kind = ServerKind.nextcloud
     @State private var job: Task<Void, Never>?
@@ -74,6 +75,7 @@ struct SignIn: View {
         case .nextcloud: return ("connectHint", "server", "https://cloud.example.org")
         case .webDAV: return ("webDAVHint", "webDAVAddress", "https://files.example.org/dav/")
         case .smb: return ("smbHint", "smbAddress", "smb://nas.example.org/share")
+        case .sftp: return ("sftpHint", "sftpAddress", "sftp://nas.example.org/folder")
         }
     }
 
@@ -113,6 +115,14 @@ struct SignIn: View {
                         SecureField(kind == .nextcloud ? tr("appPassword") : tr("serverPassword"),
                                     text: $password).textContentType(.password)
                             .accessibilityIdentifier("server-password")
+                        if kind == .sftp {
+                            Divider()
+                            TextField("sftpHostKey", text: $hostKey)
+                                .accessibilityIdentifier("sftp-host-key")
+                            if let key = try? SFTPHostKey(hostKey) {
+                                Text(key.fingerprint).font(.caption.monospaced()).foregroundColor(.secondary)
+                            }
+                        }
                     }
                 }
                 .textInputAutocapitalization(.never).disableAutocorrection(true)
@@ -202,7 +212,8 @@ struct SignIn: View {
             do {
                 let url = try kind.address(address)
                 if usesCredentials {
-                    try await accounts.connect(server: url, login: login, password: password, kind: kind)
+                    try await accounts.connect(server: url, login: login, password: password, kind: kind,
+                                               hostKey: kind == .sftp ? hostKey : nil)
                 } else {
                     let flow = try await LoginFlow.start(url)
                     try Task.checkCancellation()

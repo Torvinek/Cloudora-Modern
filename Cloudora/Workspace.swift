@@ -19,9 +19,11 @@ final class Accounts: ObservableObject {
         } catch { locked = true; self.error = message(error) }
     }
 
-    func connect(server: URL, login: String, password: String, kind: ServerKind = .nextcloud) async throws {
+    func connect(server: URL, login: String, password: String, kind: ServerKind = .nextcloud,
+                 hostKey: String? = nil) async throws {
         guard !locked, !login.isEmpty, !password.isEmpty, !login.contains(":") else { throw CloudError.permission }
-        var account = Account(server: server, login: login, password: password, uid: login, kind: kind)
+        let pin = kind == .sftp ? try SFTPHostKey(hostKey ?? "").line : nil
+        var account = Account(server: server, login: login, password: password, uid: login, kind: kind, hostKey: pin)
         switch kind {
         case .nextcloud:
             let profile = try await Nextcloud(account: account).profile()
@@ -31,6 +33,8 @@ final class Accounts: ObservableObject {
             try await WebDAV(account: account).validateRoot()
         case .smb:
             _ = try await SMBStorage(account: account).children(at: "")
+        case .sftp:
+            _ = try await SFTPStorage(account: account).children(at: "")
         }
         try Task.checkCancellation()
         if let match = profiles.first(where: { $0.kind == kind && $0.server == server && $0.uid == account.uid }) {
@@ -135,6 +139,7 @@ final class Workspace: ObservableObject {
         switch account.kind {
         case .nextcloud, .webDAV: provider = nextcloud?.files ?? WebDAV(account: account)
         case .smb: provider = SMBStorage(account: account)
+        case .sftp: provider = SFTPStorage(account: account)
         }
         store = LocalStore(owner: account.id)
         network.start(queue: DispatchQueue(label: "pl.torvin.cloudora.connectivity"))

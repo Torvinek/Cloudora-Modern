@@ -16,6 +16,10 @@ Wybierz **WebDAV** podczas dodawania konta. Podaj pełny adres folderu WebDAV, n
 
 Wybierz **SMB3** podczas dodawania konta, wpisz adres udziału, np. `smb://nas.example.org/Pliki/Projekty`, i zaloguj się danymi z serwera. Cloudora wymaga szyfrowania SMB3. Możesz przeglądać pliki, przesyłać je i zapisywać offline. Odtwarzacz otwiera plik po pobraniu. Przy włączonej opcji wysyłania tylko przez Wi-Fi Cloudora zatrzymuje wysyłanie przez SMB.
 
+### SFTP
+
+Wybierz **SFTP** i wpisz adres własnego serwera, np. sftp://nas.example.org:2222/Pliki. Podaj login i hasło oraz publiczny klucz hosta w formacie OpenSSH. Klucz otrzymasz od administratora serwera. Cloudora pokaże jego odcisk SHA-256 i sprawdzi, czy serwer przedstawia ten sam klucz.
+
 ## Korzystanie
 
 - W Plikach przycisk + tworzy folder lub otwiera selektor plików i zdjęć. W menu pliku są operacje WebDAV, eksport, kopia offline i publiczny link tylko do odczytu. Link działa zgodnie z polityką serwera.
@@ -75,7 +79,7 @@ Player prosi serwer o konkretne fragmenty pliku przez HTTP Range. Jeśli serwer 
 
 ## Budowanie i publikacja
 
-Otwórz istniejący Cloudora.xcodeproj w Xcode 16 lub skorzystaj z workflow Cloudora iOS. Opcja `tests_only` uruchamia testy bez pakowania aplikacji. W Actions pobierz artefakt Cloudora-Modern-unsigned i rozpakuj ZIP. Tag v1.9.1-alpha publikuje prerelease po przejściu testów i walidacji binarium. Numer marketingowy w Info.plist ma format Apple 1.9.1. Numer kompilacji odróżnia kolejne paczki. Tag oraz nazwa IPA opisują kanał alpha.
+Otwórz istniejący Cloudora.xcodeproj w Xcode 16.3 lub nowszym albo skorzystaj z workflow Cloudora iOS. Opcja `tests_only` uruchamia testy bez pakowania aplikacji. W Actions pobierz artefakt Cloudora-Modern-unsigned i rozpakuj ZIP. Tag v1.9.1-alpha publikuje prerelease po przejściu testów i walidacji binarium. Numer marketingowy w Info.plist ma format Apple 1.9.1. Numer kompilacji odróżnia kolejne paczki. Tag oraz nazwa IPA opisują kanał alpha.
 
 GitHub Pages podaje wspólny katalog AltStore i Feather, a pliki IPA pobierane są z GitHub Releases. Do Nginx rozpakuj artefakt Nginx-source, zachowaj poprzednie pliki apps/ i wygeneruj adresy dla własnego hosta:
 

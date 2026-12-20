@@ -2,7 +2,7 @@ import Foundation
 
 struct ServerCheck: Identifiable {
     enum Service: String {
-        case installation, ocs, webDAV, smb
+        case installation, ocs, webDAV, smb, sftp
 
         var title: String {
             switch self {
@@ -10,6 +10,7 @@ struct ServerCheck: Identifiable {
             case .ocs: return "Nextcloud OCS"
             case .webDAV: return "WebDAV"
             case .smb: return "SMB3"
+            case .sftp: return "SFTP"
             }
         }
     }
@@ -28,6 +29,12 @@ struct ServerCheck: Identifiable {
         if account.kind == .smb {
             return [await check(.smb) {
                 _ = try await SMBStorage(account: account).children(at: "")
+                return .success()
+            }]
+        }
+        if account.kind == .sftp {
+            return [await check(.sftp) {
+                _ = try await SFTPStorage(account: account).children(at: "")
                 return .success()
             }]
         }

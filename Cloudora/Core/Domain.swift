@@ -37,25 +37,34 @@ func message(_ error: Error) -> String {
     if let media = error as? MediaProblem { return media.errorDescription ?? tr("operationError") }
     if let text = error as? TextProblem { return text.errorDescription ?? tr("operationError") }
     if let network = error as? SMBShare.SMBError { return network.errorDescription ?? tr("operationError") }
+    if let network = error as? SFTPProblem { return network.errorDescription ?? tr("operationError") }
     if let network = error as? RawTransferError { return network.errorDescription ?? tr("operationError") }
     if let zip = error as? ZipProblem { return zip.errorDescription ?? tr("operationError") }
     return (error as? CloudError)?.errorDescription ?? tr("operationError")
 }
 
 enum ServerKind: String, CaseIterable, Codable {
-    case nextcloud, webDAV, smb
+    case nextcloud, webDAV, smb, sftp
 
     var title: String {
         switch self {
         case .nextcloud: return "Nextcloud"
         case .webDAV: return "WebDAV"
         case .smb: return "SMB3"
+        case .sftp: return "SFTP"
         }
     }
 
-    var prefix: String { self == .smb ? "smb://" : "https://" }
+    var prefix: String {
+        switch self {
+        case .smb: return "smb://"
+        case .sftp: return "sftp://"
+        default: return "https://"
+        }
+    }
 
     func address(_ input: String) throws -> URL {
+        if self == .sftp { return try SFTPEndpoint(address: input).url }
         if self == .smb {
             let input = input.trimmingCharacters(in: .whitespacesAndNewlines)
             _ = try SMBShare(input)
@@ -72,16 +81,19 @@ struct Account: Codable, Identifiable {
     let login: String
     let password: String
     var uid: String
+    let hostKey: String?
     private var connectionType: ServerKind?
 
     // Accounts saved before the server picker were all Nextcloud accounts.
     var kind: ServerKind { connectionType ?? .nextcloud }
 
-    init(server: URL, login: String, password: String, uid: String, kind: ServerKind = .nextcloud) {
+    init(server: URL, login: String, password: String, uid: String,
+         kind: ServerKind = .nextcloud, hostKey: String? = nil) {
         self.server = server
         self.login = login
         self.password = password
         self.uid = uid
+        self.hostKey = hostKey
         self.connectionType = kind
     }
 
