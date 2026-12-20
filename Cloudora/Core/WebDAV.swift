@@ -37,9 +37,15 @@ struct WebDAV: StorageProvider {
     init(account: Account, root: URL? = nil, capabilities: StorageCapabilities = [],
          listingBody: String = DAV.basicList) {
         self.account = account
-        self.root = root ?? account.server.appendingPathComponent("", isDirectory: true)
+        self.root = Self.collectionURL(root ?? account.server)
         self.capabilities = capabilities
         self.listingBody = listingBody
+    }
+
+    private static func collectionURL(_ url: URL) -> URL {
+        let address = url.absoluteString
+        guard !address.hasSuffix("/"), let directory = URL(string: address + "/") else { return url }
+        return directory
     }
 
     func request(_ url: URL, _ method: String) throws -> URLRequest {
@@ -59,7 +65,7 @@ struct WebDAV: StorageProvider {
     }
 
     func children(at path: String) async throws -> [Entry] {
-        let folder = try Paths.file(root, path).appendingPathComponent("", isDirectory: true)
+        let folder = try Self.collectionURL(Paths.file(root, path))
         var request = try request(folder, "PROPFIND")
         request.setValue("1", forHTTPHeaderField: "Depth")
         let parent = try Paths.relative(folder.absoluteString, root: root)
@@ -93,7 +99,7 @@ struct WebDAV: StorageProvider {
         func target(_ path: String) throws -> URL {
             guard path.contains(where: { $0 != "/" }) else { throw CloudError.name }
             let url = try Paths.file(root, path)
-            return folder ? url.appendingPathComponent("", isDirectory: true) : url
+            return folder ? Self.collectionURL(url) : url
         }
         var r = try request(target(path), method)
         if let destination = destination {

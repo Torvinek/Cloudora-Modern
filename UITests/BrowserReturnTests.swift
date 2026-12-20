@@ -13,7 +13,7 @@ final class BrowserReturnTests: XCTestCase {
         add(shot)
         address.tap()
         address.typeText("localhost:8443/cloud\n")
-        let browserButton = app.buttons["Continue in browser"]
+        let browserButton = app.buttons["sign-in"]
         browserButton.tap()
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 40))
