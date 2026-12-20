@@ -1,6 +1,6 @@
 # Historia zmian
 
-## W przygotowaniu
+## 1.9.1-alpha
 
 - Ustawienia pokazują osobne wyniki diagnostyki Nextcloud, OCS i WebDAV, w tym stan instalacji, wersję serwera i przyczynę błędu.
 

@@ -1,4 +1,4 @@
-- Połączenie ze standardowym serwerem WebDAV przez HTTPS. Wybierz WebDAV przy dodawaniu konta i wpisz pełny adres folderu. Działają też własne porty i podkatalogi.
-- Konta Nextcloud i WebDAV mają oddzielne kopie offline. W obu trybach można przeglądać, wysyłać, pobierać, kopiować, przenosić i usuwać pliki.
-- Cloudora Player automatycznie przechodzi do następnego utworu. Utwory z bieżącej listy można wybierać w kolejce odtwarzania.
-- Niepodpisane IPA ARM64 dla urządzeń z iOS 15.0 lub nowszym. Paczka zawiera plik sumy kontrolnej SHA-256.
+- W Ustawieniach znajdziesz niezależne wyniki diagnostyki stanu serwera Nextcloud, logowania przez OCS oraz dostępu przez WebDAV.
+- Diagnostyka pokazuje wersję serwera i stan instalacji. Rozróżnia między innymi błędy DNS, TLS, logowania i przekierowania.
+- Kod rozwojowy w repozytorium obejmuje sprawdzone połączenie z szyfrowanym udziałem SMB3 oraz walidację adresu i odcisku klucza SFTP. Aplikacja umożliwia obecnie dodawanie kont Nextcloud i WebDAV.
+- Wydanie testowe zawiera niepodpisane IPA ARM64 dla urządzeń z iOS 15.0 lub nowszym oraz sumę kontrolną SHA-256.

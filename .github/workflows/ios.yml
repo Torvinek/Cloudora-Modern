@@ -39,7 +39,7 @@ jobs:
         if: inputs.tests_only != true
         run: |
           set -euo pipefail
-          label=0.1.9-alpha
+          label=1.9.1-alpha
           if [[ "$GITHUB_REF_TYPE" = tag ]]; then
             label="${GITHUB_REF_NAME#v}"
             [[ "$label" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-alpha)?$ ]]

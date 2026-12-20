@@ -71,12 +71,12 @@ Player prosi serwer o konkretne fragmenty pliku przez HTTP Range. Jeśli serwer 
 
 ## Budowanie i publikacja
 
-Otwórz istniejący Cloudora.xcodeproj w Xcode 16 lub skorzystaj z workflow Cloudora iOS. Opcja `tests_only` uruchamia testy bez pakowania aplikacji. W Actions pobierz artefakt Cloudora-Modern-unsigned i rozpakuj ZIP. Tag v0.1.9-alpha publikuje prerelease po przejściu testów i walidacji binarium. Numer marketingowy w Info.plist ma format Apple 0.1.9. Numer kompilacji odróżnia kolejne paczki. Tag oraz nazwa IPA opisują kanał alpha.
+Otwórz istniejący Cloudora.xcodeproj w Xcode 16 lub skorzystaj z workflow Cloudora iOS. Opcja `tests_only` uruchamia testy bez pakowania aplikacji. W Actions pobierz artefakt Cloudora-Modern-unsigned i rozpakuj ZIP. Tag v1.9.1-alpha publikuje prerelease po przejściu testów i walidacji binarium. Numer marketingowy w Info.plist ma format Apple 1.9.1. Numer kompilacji odróżnia kolejne paczki. Tag oraz nazwa IPA opisują kanał alpha.
 
 GitHub Pages podaje wspólny katalog AltStore i Feather, a pliki IPA pobierane są z GitHub Releases. Do Nginx rozpakuj artefakt Nginx-source, zachowaj poprzednie pliki apps/ i wygeneruj adresy dla własnego hosta:
 
 ```sh
-python3 scripts/source.py Cloudora-0.1.9-alpha.ipa --label 0.1.9-alpha --base https://cloudora.example.org --notes "Kosz i wersje"
+python3 scripts/source.py Cloudora-1.9.1-alpha.ipa --label 1.9.1-alpha --base https://cloudora.example.org --notes "Diagnostyka połączeń"
 ```
 
 Dopasuj domenę i certyfikaty w deploy/cloudora.conf. Pliki kluczy podpisujących aplikacje pozostają na urządzeniu użytkownika.
