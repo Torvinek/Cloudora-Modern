@@ -182,8 +182,8 @@ objects = {
 00000000000000000000002B = { isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/amosavian/AMSMB2.git"; requirement = { kind = exactVersion; version = "4.0.3"; }; };
 00000000000000000000002C = { isa = XCSwiftPackageProductDependency; package = 00000000000000000000002B; productName = AMSMB2; };
 00000000000000000000002D = { isa = PBXBuildFile; productRef = 00000000000000000000002C; };
-00000000000000000000002E = { isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/RuiNelson/SwiftSFTP.git"; requirement = { kind = exactVersion; version = "3.1.0"; }; };
-000000000000000000000030 = { isa = XCSwiftPackageProductDependency; package = 00000000000000000000002E; productName = SwiftSFTP; };
+00000000000000000000002E = { isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/orlandos-nl/Citadel.git"; requirement = { kind = exactVersion; version = "0.10.0"; }; };
+000000000000000000000030 = { isa = XCSwiftPackageProductDependency; package = 00000000000000000000002E; productName = Citadel; };
 000000000000000000000031 = { isa = PBXBuildFile; productRef = 000000000000000000000030; };
 };
 rootObject = 000000000000000000000001;

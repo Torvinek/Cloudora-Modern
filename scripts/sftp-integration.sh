@@ -7,7 +7,7 @@ export CLOUDORA_SFTP_PASSWORD="$(openssl rand -hex 18)"
 echo "::add-mask::$CLOUDORA_SFTP_PASSWORD"
 export CLOUDORA_SFTP_URL="sftp://127.0.0.1:2222/share"
 
-sudo apt-get install -y -qq openssh-server libssl-dev
+sudo apt-get install -y -qq openssh-server
 jail="$(sudo mktemp -d /srv/cloudora-sftp.XXXXXXXX)"
 sudo chmod 755 "$jail"
 sudo mkdir -p /run/sshd "$jail/share"

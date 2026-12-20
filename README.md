@@ -28,7 +28,7 @@ Na koncie Nextcloud lub WebDAV wybierz **Zmierz pobieranie** w menu pliku o rozm
 
 - W Plikach przycisk + tworzy folder lub otwiera selektor plików i zdjęć. W menu pliku są operacje WebDAV, eksport, kopia offline i publiczny link tylko do odczytu. Link działa zgodnie z polityką serwera.
 - Wyszukiwanie filtruje bieżący widok. Zdjęcia pobierają wyniki partiami przez DAV SEARCH. Ulubione używają REPORT. Quick Look otwiera obsługiwane formaty po pobraniu pliku.
-- Transfery działają kolejno w aktywnej aplikacji. Można je anulować i ponawiać. Przerwanie procesu usuwa kolejkę. Przy dużych plikach potrzebne jest wolne miejsce na urządzeniu. Kopie offline są migawkami i pozostają po usunięciu oryginału z serwera.
+- Transfery działają kolejno w aktywnej aplikacji. Można je anulować i ponawiać. Po ponownym uruchomieniu Cloudora przywraca wysyłanie, pobieranie i zapisy offline w kolejce. Wznów wybraną pozycję, żeby rozpocząć jej transfer od początku. Przy dużych plikach potrzebne jest wolne miejsce na urządzeniu. Kopie offline są migawkami i pozostają po usunięciu oryginału z serwera.
 - Aplikacja nie instaluje rozszerzenia File Provider ani usługi synchronizacji w tle. Nie wymaga grup aplikacji, push ani dodatkowych uprawnień podpisu.
 
 ## Pobieranie Cloudory

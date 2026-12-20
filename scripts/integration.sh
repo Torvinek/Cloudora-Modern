@@ -8,7 +8,7 @@ docker run -d --name cloudora-test -p 127.0.0.1:8080:80 \
   -e SQLITE_DATABASE=cloud -e NEXTCLOUD_TRUSTED_DOMAINS=localhost \
   -e OVERWRITEHOST=localhost:8443 -e OVERWRITEPROTOCOL=https -e OVERWRITEWEBROOT=/cloud nextcloud:32-apache
 sudo apt-get update -qq
-sudo apt-get install -y -qq nginx libssl-dev
+sudo apt-get install -y -qq nginx
 cert="$RUNNER_TEMP/localhost"
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
   -addext "subjectAltName=DNS:localhost" -keyout "$cert.key" -out "$cert.crt" 2>/dev/null

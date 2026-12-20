@@ -49,7 +49,7 @@ struct Transfer: Identifiable {
         }
     }
 
-    let id = UUID()
+    var id = UUID()
     let kind: Kind
     let path: String
     var status = Status.queued
@@ -98,4 +98,15 @@ struct Transfer: Identifiable {
         if case .mutation(.delete) = kind { return false }
         return true
     }
+}
+
+struct TransferRecord: Codable {
+    enum Kind: Codable {
+        case upload(String), download(Entry), keep(Entry)
+    }
+
+    let id: UUID
+    let path: String
+    let kind: Kind
+    let created: Date
 }

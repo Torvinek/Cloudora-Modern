@@ -124,6 +124,7 @@ final class Workspace: ObservableObject {
     @Published var changing = false
     private let network = NWPathMonitor()
     private var loadedOffline = false
+    private var loadedTransfers = false
     private var navigation: Task<Void, Never>?
     private var generation = UUID()
     private var workers = [UUID: Task<Void, Never>]()
@@ -361,8 +362,29 @@ final class Workspace: ObservableObject {
     }
 
     private func submit(_ job: Transfer) {
-        transfers.append(job)
+        do { transfers.append(try store.persist(job)) }
+        catch {
+            var failed = job
+            failed.status = .failed(message(error))
+            transfers.append(failed)
+            self.error = message(error)
+        }
         pump()
+    }
+
+    func restoreTransfers() async {
+        guard !loadedTransfers else { return }
+        let disk = store
+        let stored = await Task.detached(priority: .utility) { disk.pendingTransfers() }.value
+        guard !loadedTransfers, !Task.isCancelled else { return }
+        loadedTransfers = true
+        let current = Set(transfers.map(\.id))
+        transfers.append(contentsOf: stored.filter { !current.contains($0.id) })
+    }
+
+    private func forgetTransfer(_ id: UUID) {
+        do { try store.forgetPending(id) }
+        catch { self.error = message(error) }
     }
 
     func pump() {
@@ -393,7 +415,6 @@ final class Workspace: ObservableObject {
         switch next.kind {
         case .upload(let src):
             try await provider.upload(src, to: next.path, wifiOnly: uploadWiFiOnly(), meter: meter(next))
-            removeStaged(src)
             return .finished
         case .mutation(let mutation):
             try await provider.perform(mutation)
@@ -492,6 +513,9 @@ final class Workspace: ObservableObject {
         let waiter = checksumWaiters.removeValue(forKey: job.id)
         switch result {
         case .success(let receipt):
+            forgetTransfer(job.id)
+            if case .upload(let source) = job.kind { removeStaged(source) }
+            store.removeTransfer(job.id)
             guard let index = transfers.firstIndex(where: { $0.id == job.id }) else { return }
             switch receipt {
             case .finished: break
@@ -580,6 +604,7 @@ final class Workspace: ObservableObject {
 
     func cancel(_ id: UUID) {
         guard let job = transfers.first(where: { $0.id == id }), job.pending, job.status != .cancelling else { return }
+        forgetTransfer(id)
         if let worker = workers[id] {
             setStatus(id, .cancelling)
             worker.cancel()
@@ -592,14 +617,18 @@ final class Workspace: ObservableObject {
     }
 
     func retry(_ id: UUID) {
-        guard let job = transfers.first(where: { $0.id == id }), job.canRetry else { return }
-        setStatus(id, .queued)
-        pump()
+        guard let index = transfers.firstIndex(where: { $0.id == id }), transfers[index].canRetry else { return }
+        do {
+            transfers[index] = try store.persist(transfers[index])
+            setStatus(id, .queued)
+            pump()
+        } catch { self.error = message(error) }
     }
 
     func clearFinished() {
         guard presentation == nil && media == nil else { return }
         for job in transfers where !job.pending {
+            store.removeTransfer(job.id)
             if let input = job.stagedInput { removeStaged(input) }
             if let result = job.result { removeStaged(result) }
         }

@@ -156,6 +156,83 @@ struct LocalStore: Sendable {
         }
     }
 
+    private var transferDirectory: URL { base.appendingPathComponent("transfers", isDirectory: true) }
+
+    private func transferDirectory(_ id: UUID) -> URL {
+        transferDirectory.appendingPathComponent(id.uuidString, isDirectory: true)
+    }
+
+    func persist(_ job: Transfer) throws -> Transfer {
+        let kind: TransferRecord.Kind
+        let folder = transferDirectory(job.id)
+        let record = folder.appendingPathComponent("pending.json")
+        var saved = job
+        var moved: (source: URL, destination: URL)?
+        switch job.kind {
+        case .upload(let source):
+            try Paths.validate(source.lastPathComponent)
+            let payload = folder.appendingPathComponent("input", isDirectory: true)
+            let target = payload.appendingPathComponent(source.lastPathComponent)
+            if source != target {
+                try prepare(payload)
+                try fm.moveItem(at: source, to: target)
+                moved = (source, target)
+            }
+            kind = .upload(target.lastPathComponent)
+            saved = Transfer(id: job.id, kind: .upload(target), path: job.path)
+        case .download(let entry): kind = .download(entry)
+        case .keep(let entry): kind = .keep(entry)
+        default: return job
+        }
+
+        do {
+            try prepare(folder)
+            var noBackup = base
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try noBackup.setResourceValues(values)
+            let metadata = TransferRecord(id: job.id, path: job.path, kind: kind, created: Date())
+            try JSONEncoder().encode(metadata).write(to: record, options: [.atomic, .completeFileProtection])
+        } catch {
+            if let moved = moved { try? fm.moveItem(at: moved.destination, to: moved.source) }
+            throw error
+        }
+        if let moved = moved { try? fm.removeItem(at: moved.source.deletingLastPathComponent()) }
+        return saved
+    }
+
+    func pendingTransfers() -> [Transfer] {
+        let folders = (try? fm.contentsOfDirectory(at: transferDirectory, includingPropertiesForKeys: nil)) ?? []
+        let records = folders.compactMap { folder -> TransferRecord? in
+            guard let data = try? Data(contentsOf: folder.appendingPathComponent("pending.json")),
+                  let record = try? JSONDecoder().decode(TransferRecord.self, from: data),
+                  record.id.uuidString == folder.lastPathComponent else { return nil }
+            return record
+        }
+        return records.sorted { $0.created < $1.created }.compactMap { record in
+            let kind: Transfer.Kind
+            switch record.kind {
+            case .upload(let name):
+                guard (try? Paths.validate(name)) != nil else { return nil }
+                let input = transferDirectory(record.id).appendingPathComponent("input").appendingPathComponent(name)
+                guard fm.fileExists(atPath: input.path) else { return nil }
+                kind = .upload(input)
+            case .download(let entry): kind = .download(entry)
+            case .keep(let entry): kind = .keep(entry)
+            }
+            return Transfer(id: record.id, kind: kind, path: record.path, status: .held)
+        }
+    }
+
+    func forgetPending(_ id: UUID) throws {
+        let record = transferDirectory(id).appendingPathComponent("pending.json")
+        if fm.fileExists(atPath: record.path) { try fm.removeItem(at: record) }
+    }
+
+    func removeTransfer(_ id: UUID) {
+        try? fm.removeItem(at: transferDirectory(id))
+    }
+
     func remove(_ entry: Entry) throws { try fm.removeItem(at: directory(entry)) }
     func cleanTemp() { try? fm.removeItem(at: staging) }
     func clear() throws {

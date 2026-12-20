@@ -254,6 +254,7 @@ struct Home: View {
             }
         }
         .task { await model.refresh() }
+        .task { await model.restoreTransfers() }
         .task { await model.detectRecovery() }
         .fullScreenCover(item: $model.media) { playback in
             PlayerView(workspace: model, selection: playback)
