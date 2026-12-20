@@ -143,7 +143,7 @@ final class ServerTests: XCTestCase {
         XCTAssertEqual(body, payload.subdata(in: 3..<8))
         let measurement = try await DownloadMeasurement.run(provider.mediaRequest(for: path),
                                                             revision: nil, size: Int64(payload.count))
-        XCTAssertEqual(measurement.bytes, Int64(payload.count))
+        XCTAssertEqual(measurement.bytes, Int64(payload.count - 1))
         XCTAssertGreaterThan(measurement.megabitsPerSecond, 0)
         let recovery = try await api.recoveryFeatures()
         XCTAssertTrue(recovery?.trash == true)
