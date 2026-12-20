@@ -40,12 +40,31 @@ func message(_ error: Error) -> String {
     return (error as? CloudError)?.errorDescription ?? tr("operationError")
 }
 
+enum ServerKind: String, CaseIterable, Codable {
+    case nextcloud, webDAV
+
+    var title: String { self == .nextcloud ? "Nextcloud" : "WebDAV" }
+}
+
 struct Account: Codable, Identifiable {
     var id = UUID()
     let server: URL
     let login: String
     let password: String
     var uid: String
+    private var connectionType: ServerKind?
+
+    // Accounts saved before the server picker were all Nextcloud accounts.
+    var kind: ServerKind { connectionType ?? .nextcloud }
+
+    init(server: URL, login: String, password: String, uid: String, kind: ServerKind = .nextcloud) {
+        self.server = server
+        self.login = login
+        self.password = password
+        self.uid = uid
+        self.connectionType = kind
+    }
+
     var label: String { login + " · " + String(server.absoluteString.dropFirst("https://".count)) }
 }
 

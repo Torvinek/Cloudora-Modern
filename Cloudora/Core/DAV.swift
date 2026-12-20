@@ -4,6 +4,13 @@ import FoundationXML
 #endif
 
 enum DAV {
+    static let collection = """
+    <d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>
+    """
+    static let basicList = """
+    <d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontenttype/><d:getcontentlength/>
+    <d:getlastmodified/><d:getetag/><d:creationdate/></d:prop></d:propfind>
+    """
     static let props = """
     <d:prop><d:resourcetype/><d:getcontenttype/><d:getcontentlength/>
     <d:getlastmodified/><d:getetag/><oc:favorite/><d:creationdate/>
@@ -45,6 +52,7 @@ final class MultiStatus: NSObject, XMLParserDelegate {
     private var failure: Error?
     private let writing: Bool
     private let recovery: Bool
+    private let includeRoot: Bool
     private let dates: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
@@ -53,10 +61,11 @@ final class MultiStatus: NSObject, XMLParserDelegate {
         return f
     }()
 
-    init(root: URL, writing: Bool = false, recovery: Bool = false) {
+    init(root: URL, writing: Bool = false, recovery: Bool = false, includeRoot: Bool = false) {
         self.root = root
         self.writing = writing
         self.recovery = recovery
+        self.includeRoot = includeRoot
     }
 
     func read(_ data: Data) throws -> [Entry] {
@@ -114,8 +123,10 @@ final class MultiStatus: NSObject, XMLParserDelegate {
         case "response":
             guard !writing, !values.isEmpty else { return }
             do {
+                guard !href.isEmpty else { throw CloudError.response }
                 let path = try Paths.relative(href, root: root)
-                guard !path.isEmpty, seen.insert(path).inserted else { return }
+                guard includeRoot || !path.isEmpty else { return }
+                guard seen.insert(path).inserted else { return }
                 rows.append(Entry(path: path, folder: values["folder"] != nil,
                     size: Int64(values["getcontentlength"] ?? "") ?? 0,
                     mime: values["getcontenttype"] ?? "",

@@ -29,7 +29,8 @@ struct Preferences: View {
                 Text("privacy").font(.footnote).foregroundColor(.secondary)
             }
             Section(header: Text("storage")) {
-                Text(model.api.account.server.absoluteString).font(.footnote).foregroundColor(.secondary)
+                Text(model.account.kind.title).font(.subheadline.bold())
+                Text(model.account.server.absoluteString).font(.footnote).foregroundColor(.secondary)
                 if let quota = model.quota {
                     if let used = quota.used {
                         Text(Profile.Quota.formattedBytes(used)).font(.title2.bold())
@@ -43,15 +44,20 @@ struct Preferences: View {
                         Text(quota.isUnlimited ? tr("unlimited") : tr("quotaUnavailable"))
                     }
                 } else if model.loading { ProgressView() }
-                Button("refresh") { Task { await model.refresh() } }
+                if model.nextcloud != nil {
+                    Button("refresh") { Task { await model.refresh() } }
+                }
             }
             Section(header: Text("accounts")) {
                 ForEach(accounts.profiles) { account in
                     Button { accounts.switchTo(account) } label: {
                         HStack {
-                            Text(account.label).lineLimit(2)
+                            VStack(alignment: .leading) {
+                                Text(account.label).lineLimit(2)
+                                Text(account.kind.title).font(.caption).foregroundColor(.secondary)
+                            }
                             Spacer()
-                            if account.id == model.api.account.id { Image(systemName: "checkmark") }
+                            if account.id == model.account.id { Image(systemName: "checkmark") }
                         }
                     }
                 }
@@ -75,9 +81,11 @@ struct Preferences: View {
                 Picker("settingsDefaultSort", selection: $fileSort) {
                     ForEach(Ordering.allCases, id: \.self) { Text(tr($0.rawValue)).tag($0.rawValue) }
                 }
-                Toggle("settingsThumbnails", isOn: $showThumbnails)
-                    .onChange(of: showThumbnails) { if !$0 { Thumbnails.shared.clear() } }
-                Button("purge") { Thumbnails.shared.clear() }
+                if model.nextcloud != nil {
+                    Toggle("settingsThumbnails", isOn: $showThumbnails)
+                        .onChange(of: showThumbnails) { if !$0 { Thumbnails.shared.clear() } }
+                    Button("purge") { Thumbnails.shared.clear() }
+                }
             }
             Section(header: Text("scanDocument")) {
                 Picker("scanQuality", selection: $scanQuality) {

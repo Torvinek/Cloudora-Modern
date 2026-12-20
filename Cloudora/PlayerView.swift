@@ -64,7 +64,7 @@ final class PlaybackModel: ObservableObject {
                 guard FileManager.default.fileExists(atPath: url.path) else { throw CloudError.http(404) }
                 item = AVPlayerItem(url: url)
             case .remote:
-                let request = try workspace.api.mediaRequest(for: selection.file.path)
+                let request = try workspace.provider.mediaRequest(for: selection.file.path)
                 let media = try MediaRangeLoader(request: request, name: selection.file.name) { [weak self] error in
                     Task { @MainActor in
                         guard let self = self, self.loadAttempt == attempt else { return }

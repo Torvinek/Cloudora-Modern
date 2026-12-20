@@ -47,7 +47,7 @@ final class TextEditorModel: ObservableObject {
                 let url = workspace.store.file(request.entry)
                 opened = try await Task.detached(priority: .utility) { try TextDocument(file: url) }.value
             } else {
-                opened = try await workspace.api.openText(at: request.entry.path)
+                opened = try await workspace.provider.openText(at: request.entry.path)
             }
             try Task.checkCancellation()
             document = opened
@@ -68,7 +68,7 @@ final class TextEditorModel: ObservableObject {
         defer { busy = false; workspace.preparing -= 1 }
         do {
             let buffer = try document.bytes(for: text)
-            let next = try await workspace.api.saveText(buffer, at: request.entry.path, matching: document,
+            let next = try await workspace.provider.saveText(buffer, at: request.entry.path, matching: document,
                                                         wifiOnly: workspace.uploadWiFiOnly())
             self.document = try TextDocument(data: buffer, revision: next)
             self.revision = next

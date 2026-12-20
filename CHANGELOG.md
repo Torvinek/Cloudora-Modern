@@ -1,6 +1,8 @@
 # Historia zmian
 
-## 0.1.9-alpha
+## W przygotowaniu (0.1.9-alpha)
+
+- Dodano osobny tryb WebDAV przez HTTPS, także dla adresów z własnym portem i folderem. Dotychczasowe konta otwierają się jako Nextcloud.
 
 - Cloudora Player układa kolejkę z plików audio z bieżącej listy i zachowuje ich kolejność. Po skończeniu utworu automatycznie odtwarza następny.
 - W odtwarzaczu można przejrzeć kolejkę, wybrać utwór i przejść do następnego lub poprzedniego. Ręczne pobranie utworu do odtworzenia zachowuje kolejkę.

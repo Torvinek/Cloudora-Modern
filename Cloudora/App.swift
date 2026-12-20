@@ -22,7 +22,7 @@ struct CloudoraApp: App {
                 } else if accounts.locked {
                     Button("retry") { accounts.restore() }
                 } else if let model = accounts.workspace {
-                    Home(model: model).id(model.api.account.id)
+                    Home(model: model).id(model.account.id)
                         .sheet(isPresented: $accounts.adding) { SignIn() }
                 } else { SignIn() }
             }
@@ -62,9 +62,12 @@ struct SignIn: View {
     @State private var login = ""
     @State private var password = ""
     @State private var manual = false
+    @State private var kind = ServerKind.nextcloud
     @State private var job: Task<Void, Never>?
     @State private var problem: String?
     @State private var waiting = false
+
+    private var usesCredentials: Bool { manual || kind == .webDAV }
 
     var body: some View {
         ScrollView {
@@ -74,17 +77,34 @@ struct SignIn: View {
                     .shadow(color: theme.accent.opacity(0.24), radius: 16, y: 8)
                 VStack(spacing: 6) {
                     Text("Cloudora").font(.system(.largeTitle, design: .rounded).bold())
-                    Text("connectHint").foregroundColor(.secondary).multilineTextAlignment(.center)
+                    Text(kind == .nextcloud ? tr("connectHint") : tr("webDAVHint"))
+                        .foregroundColor(.secondary).multilineTextAlignment(.center)
                 }
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("server").font(.subheadline.bold())
-                    TextField("https://cloud.example.org", text: $address)
+                    Picker("serverType", selection: $kind) {
+                        ForEach(ServerKind.allCases, id: \.self) { type in
+                            Text(type.title).tag(type)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("server-type")
+                    .onChange(of: kind) { _ in
+                        password = ""
+                        problem = nil
+                    }
+                    Text(kind == .nextcloud ? tr("server") : tr("webDAVAddress")).font(.subheadline.bold())
+                    TextField(kind == .nextcloud ? "https://cloud.example.org" : "https://files.example.org/dav/",
+                              text: $address)
                         .keyboardType(.URL).textContentType(.URL)
-                    if manual {
+                        .accessibilityIdentifier("server-address")
+                    if usesCredentials {
                         Divider()
                         TextField("login", text: $login).textContentType(.username)
+                            .accessibilityIdentifier("server-login")
                         Divider()
-                        SecureField("appPassword", text: $password).textContentType(.password)
+                        SecureField(kind == .nextcloud ? tr("appPassword") : tr("serverPassword"),
+                                    text: $password).textContentType(.password)
+                            .accessibilityIdentifier("server-password")
                     }
                 }
                 .textInputAutocapitalization(.never).disableAutocorrection(true)
@@ -102,11 +122,14 @@ struct SignIn: View {
                     Button("cancel") { job?.cancel(); job = nil; waiting = false }
                 } else {
                     Button(action: start) {
-                        Label(manual ? tr("signIn") : tr("openBrowser"), systemImage: manual ? "key.fill" : "arrow.up.right")
+                        Label(usesCredentials ? tr("signIn") : tr("openBrowser"),
+                              systemImage: usesCredentials ? "key.fill" : "arrow.up.right")
                             .font(.headline).frame(maxWidth: .infinity).padding()
                             .foregroundColor(.white).background(theme.strong, in: RoundedRectangle(cornerRadius: 16))
+                    }.accessibilityIdentifier("sign-in")
+                    if kind == .nextcloud {
+                        Button(manual ? tr("browserMode") : tr("manualMode")) { manual.toggle(); problem = nil }
                     }
-                    Button(manual ? tr("browserMode") : tr("manualMode")) { manual.toggle(); problem = nil }
                     if accounts.adding { Button("cancel") { dismiss() } }
                 }
             }.frame(maxWidth: 450).padding(24).padding(.top, 44).frame(maxWidth: .infinity)
@@ -170,8 +193,8 @@ struct SignIn: View {
             defer { if !Task.isCancelled { job = nil; waiting = false } }
             do {
                 let url = try Paths.server(address)
-                if manual {
-                    try await accounts.connect(server: url, login: login, password: password)
+                if usesCredentials {
+                    try await accounts.connect(server: url, login: login, password: password, kind: kind)
                 } else {
                     let flow = try await LoginFlow.start(url)
                     try Task.checkCancellation()

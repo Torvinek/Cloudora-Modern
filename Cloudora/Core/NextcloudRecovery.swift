@@ -126,7 +126,7 @@ extension Nextcloud {
     func downloadVersion(_ id: String, for fileID: String, to file: URL) async throws {
         try Paths.validate(id)
         let r = try request(Paths.file(versionFolder(fileID), id), "GET")
-        try await download(r, to: file, meter: nil)
+        try await files.download(r, to: file, meter: nil)
     }
 
     private func versionFolder(_ fileID: String) throws -> URL {

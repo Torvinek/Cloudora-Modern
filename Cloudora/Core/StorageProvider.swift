@@ -1,8 +1,15 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// Paths are relative to the configured storage root.
 protocol StorageProvider {
     var capabilities: StorageCapabilities { get }
+    func mediaRequest(for path: String) throws -> URLRequest
+    func openText(at path: String) async throws -> TextDocument
+    func saveText(_ content: Data, at path: String, matching original: TextDocument,
+                  wifiOnly: Bool) async throws -> StrongETag?
     func children(at path: String) async throws -> [Entry]
     func perform(_ mutation: StorageMutation) async throws
     func upload(_ file: URL, to path: String, wifiOnly: Bool, meter: TransferMeter?) async throws
@@ -18,28 +25,7 @@ struct StorageCapabilities: OptionSet {
 
 enum StorageMutation {
     case createFolder(String)
-    case delete(String)
-    case copy(String, to: String)
-    case move(String, to: String)
-}
-
-extension Nextcloud: StorageProvider {
-    var capabilities: StorageCapabilities { [.favorites, .photos, .publicLinks] }
-
-    func children(at path: String) async throws -> [Entry] {
-        try await list(.folder(path))
-    }
-
-    func perform(_ mutation: StorageMutation) async throws {
-        switch mutation {
-        case .createFolder(let path): try await change("MKCOL", path: path)
-        case .delete(let path): try await change("DELETE", path: path)
-        case .copy(let path, let destination): try await change("COPY", path: path, destination: destination)
-        case .move(let path, let destination): try await change("MOVE", path: path, destination: destination)
-        }
-    }
-
-    func setFavorite(_ value: Bool, at path: String) async throws {
-        try await change("PROPPATCH", path: path, star: value)
-    }
+    case delete(String, folder: Bool = false)
+    case copy(String, to: String, folder: Bool = false)
+    case move(String, to: String, folder: Bool = false)
 }

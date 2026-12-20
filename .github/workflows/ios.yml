@@ -8,6 +8,11 @@ on:
       - repository/index.html
   pull_request:
   workflow_dispatch:
+    inputs:
+      tests_only:
+        description: Run tests without packaging the app
+        type: boolean
+        default: false
 concurrency:
   group: cloudora-ios-${{ github.ref }}
   cancel-in-progress: true
@@ -30,6 +35,7 @@ jobs:
           swift test
           python3 scripts/test_source.py
       - name: Build unsigned ARM64 application
+        if: inputs.tests_only != true
         run: |
           set -euo pipefail
           label=0.1.9-alpha
@@ -57,6 +63,7 @@ jobs:
           unzip -tq Cloudora-$label.ipa
           shasum -a 256 Cloudora-$label.ipa > Cloudora-$label.ipa.sha256
       - uses: actions/upload-artifact@v6
+        if: inputs.tests_only != true
         with:
           name: Cloudora-Modern-unsigned
           path: build/*.ipa*
@@ -69,6 +76,7 @@ jobs:
       - uses: actions/checkout@v6
       - run: bash scripts/screenshot.sh
       - uses: actions/upload-artifact@v6
+        if: inputs.tests_only != true
         with:
           name: simulator-screen
           path: repository/screenshots/*.png

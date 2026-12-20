@@ -267,3 +267,8 @@
 "pinSaved" = "PIN saved.";
 "pinErase" = "Delete digit";
 "pinDigitCount" = "%d of 6 digits entered";
+
+"serverType" = "Server type";
+"webDAVHint" = "Connect to a WebDAV folder on your own server.";
+"webDAVAddress" = "WebDAV address";
+"serverPassword" = "Server password";

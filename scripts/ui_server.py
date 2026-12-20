@@ -13,6 +13,8 @@ revision = 1
 sample_path = "/cloud/remote.php/dav/files/test/sample.swift"
 audio_path = "/cloud/remote.php/dav/files/test/sample.wav"
 next_audio_path = "/cloud/remote.php/dav/files/test/track-next.wav"
+dav_root = "/webdav/public/"
+dav_file = dav_root + "readme.txt"
 
 def make_wave(seconds):
     output = io.BytesIO()
@@ -98,7 +100,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send("", status=204, etag=revision)
 
     def do_PROPFIND(self):
-        if self.path.rstrip("/") == sample_path.rsplit("/", 1)[0]:
+        if self.path == dav_root:
+            self.send_webdav_listing()
+        elif self.path.rstrip("/") == sample_path.rsplit("/", 1)[0]:
             audio_entries = "".join(f"""
             <d:response><d:href>{path}</d:href><d:propstat><d:prop>
             <d:resourcetype/><d:getcontenttype>audio/wav</d:getcontenttype>
@@ -114,6 +118,22 @@ class Handler(BaseHTTPRequestHandler):
                       "application/xml", 207)
         else:
             self.send('<d:multistatus xmlns:d="DAV:"/>', "application/xml", 207)
+
+    def send_webdav_listing(self):
+        if self.headers.get("Authorization") != "Basic ZGF2OmZpeHR1cmU=":
+            self.send_error(401)
+            return
+        depth = self.headers.get("Depth")
+        if depth not in ("0", "1"):
+            self.send_error(400)
+            return
+        child = f"""<d:response><d:href>{dav_file}</d:href><d:propstat><d:prop>
+        <d:resourcetype/><d:getcontenttype>text/plain</d:getcontenttype>
+        </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>""" if depth == "1" else ""
+        self.send(f"""<d:multistatus xmlns:d="DAV:"><d:response><d:href>{dav_root}</d:href>
+        <d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop>
+        <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>{child}</d:multistatus>""",
+                  "application/xml", 207)
 
     do_REPORT = do_PROPFIND
     do_SEARCH = do_PROPFIND

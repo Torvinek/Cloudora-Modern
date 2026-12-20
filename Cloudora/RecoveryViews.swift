@@ -21,6 +21,7 @@ struct TrashPanel: View {
     }
 
     @ObservedObject var model: Workspace
+    let api: Nextcloud
     @Environment(\.dismiss) private var dismiss
     @State private var items = [TrashItem]()
     @State private var selection = Set<String>()
@@ -123,7 +124,7 @@ struct TrashPanel: View {
         problem = nil
         defer { loading = false }
         do {
-            items = try await model.api.trashItems()
+            items = try await api.trashItems()
             selection.formIntersection(items.map(\.id))
         } catch { if !Task.isCancelled { problem = message(error) } }
     }
@@ -141,12 +142,12 @@ struct TrashPanel: View {
             do {
                 switch next.action {
                 case .empty:
-                    try await model.api.emptyTrash()
+                    try await api.emptyTrash()
                     completed = 1
                 case .restore, .delete:
                     for id in next.ids {
-                        if next.action == .restore { try await model.api.restoreTrash(id) }
-                        else { try await model.api.deleteTrash(id) }
+                        if next.action == .restore { try await api.restoreTrash(id) }
+                        else { try await api.deleteTrash(id) }
                         completed += 1
                     }
                 }
@@ -162,6 +163,7 @@ struct TrashPanel: View {
 
 struct VersionPanel: View {
     @ObservedObject var model: Workspace
+    let api: Nextcloud
     let file: Entry
     let fileID: String
     @Environment(\.dismiss) private var dismiss
@@ -233,13 +235,13 @@ struct VersionPanel: View {
         loading = true
         error = nil
         defer { loading = false }
-        do { history = try await model.api.versions(for: fileID, path: file.path) }
+        do { history = try await api.versions(for: fileID, path: file.path) }
         catch { if !Task.isCancelled { self.error = message(error) } }
     }
 
     private func restore(_ version: FileVersion) {
         run {
-            try await model.api.restoreVersion(version.id, for: fileID)
+            try await api.restoreVersion(version.id, for: fileID)
             // The caller's Entry is a snapshot. Close so reopening shows the new current file.
             await model.refresh()
             dismiss()
@@ -251,7 +253,7 @@ struct VersionPanel: View {
             let url = try model.store.stage(file.name)
             temp = url.deletingLastPathComponent()
             do {
-                try await model.api.downloadVersion(version.id, for: fileID, to: url)
+                try await api.downloadVersion(version.id, for: fileID, to: url)
                 export = Presentation(content: .export(url))
             } catch {
                 clearTemp()

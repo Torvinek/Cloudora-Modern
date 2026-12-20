@@ -19,14 +19,21 @@ final class Accounts: ObservableObject {
         } catch { locked = true; self.error = message(error) }
     }
 
-    func connect(server: URL, login: String, password: String) async throws {
+    func connect(server: URL, login: String, password: String, kind: ServerKind = .nextcloud) async throws {
         guard !locked, !login.isEmpty, !password.isEmpty, !login.contains(":") else { throw CloudError.permission }
-        var account = Account(server: server, login: login, password: password, uid: "")
-        let profile = try await Nextcloud(account: account).profile()
+        var account = Account(server: server, login: login, password: password, uid: login, kind: kind)
+        switch kind {
+        case .nextcloud:
+            let profile = try await Nextcloud(account: account).profile()
+            try Paths.validate(profile.id)
+            account.uid = profile.id
+        case .webDAV:
+            try await WebDAV(account: account).validateRoot()
+        }
         try Task.checkCancellation()
-        try Paths.validate(profile.id)
-        account.uid = profile.id
-        if let match = profiles.first(where: { $0.server == server && $0.uid == profile.id }) { account.id = match.id }
+        if let match = profiles.first(where: { $0.kind == kind && $0.server == server && $0.uid == account.uid }) {
+            account.id = match.id
+        }
         try update([account] + profiles.filter { $0.id != account.id })
         adding = false
     }
@@ -53,7 +60,7 @@ final class Accounts: ObservableObject {
         guard let current = workspace, !current.busy else { return }
         do {
             try current.store.clear()
-            try update(profiles.filter { $0.id != current.api.account.id })
+            try update(profiles.filter { $0.id != current.account.id })
             Thumbnails.shared.clear()
         } catch { self.error = message(error) }
     }
@@ -82,7 +89,8 @@ struct Presentation: Identifiable {
 
 @MainActor
 final class Workspace: ObservableObject {
-    let api: Nextcloud
+    let account: Account
+    let nextcloud: Nextcloud?
     let provider: any StorageProvider
     let store: LocalStore
     @Published var section = SectionID.files
@@ -119,9 +127,10 @@ final class Workspace: ObservableObject {
     private var listingReload: Task<Void, Never>?
 
     init(_ account: Account) {
-        let nextcloud = Nextcloud(account: account)
-        api = nextcloud
-        provider = nextcloud
+        self.account = account
+        let nextcloud = account.kind == .nextcloud ? Nextcloud(account: account) : nil
+        self.nextcloud = nextcloud
+        provider = nextcloud?.files ?? WebDAV(account: account)
         store = LocalStore(owner: account.id)
         network.start(queue: DispatchQueue(label: "pl.torvin.cloudora.connectivity"))
         store.cleanTemp()
@@ -142,7 +151,8 @@ final class Workspace: ObservableObject {
     }
 
     func detectRecovery() async {
-        do { recovery = try await api.recoveryFeatures() }
+        guard let nextcloud = nextcloud else { return }
+        do { recovery = try await nextcloud.recoveryFeatures() }
         catch {
             if !Task.isCancelled { recovery = nil }
         }
@@ -152,11 +162,17 @@ final class Workspace: ObservableObject {
         checking = true
         defer { checking = false }
         do {
-            diagnostics = "OCS…"
-            let version = try await api.serverVersion()
-            diagnostics = "Nextcloud " + version + " · WebDAV…"
-            _ = try await provider.children(at: "")
-            diagnostics = "Nextcloud " + version + " · OCS ✓ · WebDAV ✓"
+            if let nextcloud = nextcloud {
+                diagnostics = "OCS…"
+                let version = try await nextcloud.serverVersion()
+                diagnostics = "Nextcloud " + version + " · OCS ✓ · WebDAV…"
+                _ = try await provider.children(at: "")
+                diagnostics = "Nextcloud " + version + " · OCS ✓ · WebDAV ✓"
+            } else {
+                diagnostics = "WebDAV…"
+                try await WebDAV(account: account).validateRoot()
+                diagnostics = "WebDAV ✓"
+            }
         } catch { diagnostics += " · " + message(error) }
     }
 
@@ -206,13 +222,14 @@ final class Workspace: ObservableObject {
             let rows: [Entry]
             switch section {
             case .settings:
-                let profile = try await api.profile()
+                guard let nextcloud = nextcloud else { return }
+                let profile = try await nextcloud.profile()
                 if ticket == generation { quota = profile.quota }
                 return
             case .transfers: return
             case .files: rows = try await provider.children(at: path)
-            case .photos: rows = try await api.list(.photos(limit))
-            case .favorites: rows = try await api.list(.favorites)
+            case .photos: rows = try await nextcloud?.list(.photos(limit)) ?? []
+            case .favorites: rows = try await nextcloud?.list(.favorites) ?? []
             }
             guard ticket == generation else { return }
             entries = rows
@@ -224,8 +241,8 @@ final class Workspace: ObservableObject {
     func change(_ mutation: StorageMutation) {
         let path: String
         switch mutation {
-        case .createFolder(let item), .delete(let item): path = item
-        case .copy(_, let target), .move(_, let target): path = target
+        case .createFolder(let item), .delete(let item, _): path = item
+        case .copy(_, let target, _), .move(_, let target, _): path = target
         }
         enqueue(.mutation(mutation), path)
     }
@@ -236,12 +253,12 @@ final class Workspace: ObservableObject {
     }
 
     func share(_ item: Entry) {
-        guard !changing, provider.capabilities.contains(.publicLinks) else { return }
+        guard !changing, let nextcloud = nextcloud else { return }
         changing = true
         Task {
             defer { changing = false }
             do {
-                let url = try await api.share(item.path)
+                let url = try await nextcloud.share(item.path)
                 presentation = Presentation(content: .link(url))
             } catch { self.error = message(error) }
         }
@@ -372,7 +389,8 @@ final class Workspace: ObservableObject {
             try await provider.perform(mutation)
             return .finished
         case .favorite(let file):
-            try await api.setFavorite(!file.favorite, at: file.path)
+            guard let nextcloud = nextcloud else { throw CloudError.unsupported }
+            try await nextcloud.setFavorite(!file.favorite, at: file.path)
             return .finished
         case .archive(let work):
             try await ArchiveExecutor(workspace: self) { [weak self] phase, fraction in

@@ -25,6 +25,7 @@ final class BrowserReturnTests: XCTestCase {
             app.buttons["tab-" + tab.lowercased()].firstMatch.tap()
             XCTAssertTrue(app.navigationBars[tab].waitForExistence(timeout: 10))
         }
+        addWebDAVAccountAndReturnToNextcloud(in: app)
         let menu = app.buttons["file-actions:/sample.swift"]
         XCTAssertTrue(menu.waitForExistence(timeout: 15))
         menu.tap()
@@ -120,6 +121,37 @@ final class BrowserReturnTests: XCTestCase {
         first.tap()
         let back = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "sample.wav"), object: title)
         XCTAssertEqual(XCTWaiter.wait(for: [back], timeout: 10), .completed)
+    }
+
+    private func addWebDAVAccountAndReturnToNextcloud(in app: XCUIApplication) {
+        app.buttons["tab-settings"].tap()
+        let add = app.buttons["Add account"]
+        if !add.isHittable { app.swipeUp() }
+        add.tap()
+        let webDAV = app.buttons["WebDAV"]
+        XCTAssertTrue(webDAV.waitForExistence(timeout: 10))
+        webDAV.tap()
+        let address = app.textFields["server-address"]
+        address.tap()
+        address.typeText("localhost:8443/webdav/public/")
+        let login = app.textFields["server-login"]
+        login.tap()
+        login.typeText("dav")
+        let password = app.secureTextFields["server-password"]
+        password.tap()
+        password.typeText("fixture\n")
+        let signIn = app.buttons["sign-in"]
+        if !signIn.isHittable { app.swipeUp() }
+        signIn.tap()
+
+        XCTAssertTrue(app.staticTexts["readme.txt"].waitForExistence(timeout: 25))
+        XCTAssertFalse(app.buttons["tab-photos"].exists)
+        XCTAssertFalse(app.buttons["tab-favorites"].exists)
+        app.buttons["tab-settings"].tap()
+        let nextcloud = app.buttons.containing(.staticText, identifier: "Nextcloud").firstMatch
+        if !nextcloud.isHittable { app.swipeUp() }
+        nextcloud.tap()
+        XCTAssertTrue(app.buttons["tab-favorites"].waitForExistence(timeout: 15))
     }
 
     private func revealSkyTheme(in app: XCUIApplication) -> XCUIElement {

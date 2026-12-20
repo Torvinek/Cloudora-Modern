@@ -2,10 +2,10 @@
 
 | Etap | Zakres | Stan |
 |---|---|---|
-| 1 | Wspólny StorageProvider, kontrola uprawnień i regresja Nextcloud | Podstawy w kodzie. Nextcloud pozostaje jedynym providerem. |
+| 1 | Wspólny StorageProvider, kontrola uprawnień i regresja Nextcloud | Wspólne operacje plikowe dla Nextcloud i WebDAV. |
 | 2 | Menedżer plików | Szczegóły, sumy kontrolne, ZIP, edytor, kosz, wersje, skaner i wspólna kolejka w kodzie. Trwałe wznawianie po zamknięciu aplikacji jest osobnym zadaniem. |
 | 3 | Cloudora Player | AVKit, lokalne pliki, HTTPS Range, AirPlay, zapamiętywanie pozycji i kolejka muzyki. Odtwarzanie w tle, PiP i playlisty pozostają do rozbudowy. |
-| 4 | MultiServer i standardowy WebDAV | Migracja konfiguracji kont oraz niezależny provider WebDAV. |
+| 4 | MultiServer i standardowy WebDAV | Osobne konta WebDAV przez HTTPS, wspólne operacje na plikach i diagnostyka. |
 | 5 | SMB2/3 | Wybór biblioteki i weryfikacja licencji, iOS 15, ARM64 i podpisu IPA. |
 | 6 | SFTP | Provider z weryfikacją klucza hosta i uwierzytelnianiem SSH. |
 | 7 | Diagnostyka | Rozbudowane wyniki połączenia i status Nextcloud. |

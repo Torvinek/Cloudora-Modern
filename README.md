@@ -1,12 +1,16 @@
 # Cloudora Modern
 
-Niezależny klient Nextcloud dla iPhone’a i iPada. SwiftUI, MVVM, URLSession, WebDAV i OCS. Projekt celuje w iOS 15.0 oraz ARM64. Identyfikator pakietu to `pl.torvin.cloudora`. Interfejs obsługuje polski i angielski. Wersja rozwojowa.
+Niezależny klient Nextcloud i WebDAV dla iPhone’a i iPada. SwiftUI, MVVM, URLSession, WebDAV i OCS. Projekt celuje w iOS 15.0 oraz ARM64. Identyfikator pakietu to `pl.torvin.cloudora`. Interfejs obsługuje polski i angielski. Wersja rozwojowa.
 
 ## Pierwsze połączenie
 
 1. Wpisz pełny adres HTTPS własnej instalacji, np. `https://cloud.example.org/nextcloud`. Podaj adres końcowy bez przekierowania, bez `remote.php/dav` i bez adresu ekranu logowania. Serwer musi mieć certyfikat zaufany przez system.
 2. Zatwierdź dostęp w przeglądarce i wróć do aplikacji. Możesz też wybrać logowanie hasłem aplikacji wygenerowanym w ustawieniach bezpieczeństwa Nextcloud.
 3. Dodaj kolejne serwery w Ustawieniach. Każde konto ma oddzielny magazyn kopii offline.
+
+### Standardowy WebDAV w wersji rozwojowej
+
+Wybierz **WebDAV** podczas dodawania konta. Podaj pełny adres folderu WebDAV, np. `https://files.example.org:8443/dav/projekty/`, oraz login i hasło do tego serwera. Konto korzysta z uwierzytelniania Basic przez HTTPS. W Plikach są dostępne transfery, operacje na folderach i kopie offline. Ulubione, Zdjęcia, linki publiczne, kosz i wersjonowanie są dostępne na kontach Nextcloud.
 
 ## Korzystanie
 
@@ -15,9 +19,9 @@ Niezależny klient Nextcloud dla iPhone’a i iPada. SwiftUI, MVVM, URLSession, 
 - Transfery działają kolejno w aktywnej aplikacji. Można je anulować i ponawiać. Przerwanie procesu usuwa kolejkę. Przy dużych plikach potrzebne jest wolne miejsce na urządzeniu. Kopie offline są migawkami i pozostają po usunięciu oryginału z serwera.
 - Aplikacja nie instaluje rozszerzenia File Provider ani usługi synchronizacji w tle. Nie wymaga grup aplikacji, push ani dodatkowych uprawnień podpisu.
 
-## Cloudora 0.1.9-alpha
+## Cloudora 0.1.8-alpha
 
-Pobierz [niepodpisane IPA](https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.9-alpha/Cloudora-0.1.9-alpha.ipa) i plik SHA-256 z tego samego wydania. Na Windowsie porównaj wynik polecenia `Get-FileHash .\Cloudora-0.1.9-alpha.ipa` z sumą z wydania. Ten sam pakiet ARM64 dla urządzeń przyjmują narzędzia podpisujące IPA. Przy podpisie zachowaj identyfikator pl.torvin.cloudora, jeśli pozwala na to Twój profil. Certyfikat i profil obsługuje lokalny instalator.
+Pobierz [niepodpisane IPA](https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.8-alpha/Cloudora-0.1.8-alpha.ipa) i plik SHA-256 z tego samego wydania. Na Windowsie porównaj wynik polecenia `Get-FileHash .\Cloudora-0.1.8-alpha.ipa` z sumą z wydania. Ten sam pakiet ARM64 dla urządzeń przyjmują narzędzia podpisujące IPA. Przy podpisie zachowaj identyfikator pl.torvin.cloudora, jeśli pozwala na to Twój profil. Certyfikat i profil obsługuje lokalny instalator.
 
 **Feather.** W Library zaimportuj pobrany IPA z aplikacji Pliki. Wybierz Cloudorę, użyj Sign z certyfikatem i profilem obejmującym urządzenie, następnie wybierz Install przy podpisanej aplikacji. Jeśli iOS poprosi o tryb deweloperski, włącz go w ustawieniach urządzenia. Jailbreak nie jest wymagany.
 
@@ -67,7 +71,7 @@ Player prosi serwer o konkretne fragmenty pliku przez HTTP Range. Jeśli serwer 
 
 ## Budowanie i publikacja
 
-Otwórz istniejący Cloudora.xcodeproj w Xcode 16 lub skorzystaj z workflow Cloudora iOS. W Actions pobierz artefakt Cloudora-Modern-unsigned i rozpakuj ZIP. Tag v0.1.9-alpha publikuje prerelease po przejściu testów i walidacji binarium. Numer marketingowy w Info.plist ma format Apple 0.1.9. Numer kompilacji odróżnia kolejne paczki. Tag oraz nazwa IPA opisują kanał alpha.
+Otwórz istniejący Cloudora.xcodeproj w Xcode 16 lub skorzystaj z workflow Cloudora iOS. Opcja `tests_only` uruchamia testy bez pakowania aplikacji. W Actions pobierz artefakt Cloudora-Modern-unsigned i rozpakuj ZIP. Tag v0.1.9-alpha publikuje prerelease po przejściu testów i walidacji binarium. Numer marketingowy w Info.plist ma format Apple 0.1.9. Numer kompilacji odróżnia kolejne paczki. Tag oraz nazwa IPA opisują kanał alpha.
 
 GitHub Pages podaje wspólny katalog AltStore i Feather, a pliki IPA pobierane są z GitHub Releases. Do Nginx rozpakuj artefakt Nginx-source, zachowaj poprzednie pliki apps/ i wygeneruj adresy dla własnego hosta:
 

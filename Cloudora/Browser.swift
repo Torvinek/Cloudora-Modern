@@ -40,16 +40,20 @@ struct Browser: View {
         }
         .sheet(isPresented: $scanner) { ScanComposer(workspace: model, folder: target) }
         .sheet(isPresented: $gallery) { Gallery(model: model, folder: target) }
-        .sheet(isPresented: $trash) { TrashPanel(model: model) }
+        .sheet(isPresented: $trash) {
+            if let nextcloud = model.nextcloud { TrashPanel(model: model, api: nextcloud) }
+        }
         .sheet(item: $versionedFile) { file in
-            if let fileID = file.details?.fileID { VersionPanel(model: model, file: file, fileID: fileID) }
+            if let nextcloud = model.nextcloud, let fileID = file.details?.fileID {
+                VersionPanel(model: model, api: nextcloud, file: file, fileID: fileID)
+            }
         }
         .sheet(item: $document) { TextEditorSheet(workspace: model, request: $0) }
         .sheet(item: $archive) { ArchiveSheet(workspace: model, request: $0) }
         .sheet(item: $details) { FileDetails(model: model, file: $0) }
         .sheet(item: $edit) { item in EditSheet(model: model, edit: item) }
         .confirmationDialog("deleteConfirm", isPresented: shown($deletion), titleVisibility: .visible, presenting: deletion) { file in
-            Button(role: .destructive) { model.change(.delete(file.path)) } label: { Text(file.name) }
+            Button(role: .destructive) { model.change(.delete(file.path, folder: file.folder)) } label: { Text(file.name) }
         }
         .confirmationDialog("shareConfirm", isPresented: shown($sharing), titleVisibility: .visible, presenting: sharing) { file in
             Button("createLink") { model.share(file) }
@@ -111,7 +115,7 @@ struct Browser: View {
             ForEach(items) { file in
                 Button { activate(file) } label: {
                     Color.panel.aspectRatio(1, contentMode: .fit)
-                        .overlay(Artwork(file: file, api: model.api, local: model.offline))
+                        .overlay(Artwork(file: file, api: model.nextcloud, local: model.offline))
                         .overlay(alignment: .bottom) { Text(file.name).font(.caption).lineLimit(1).padding(3).background(.regularMaterial) }
                         .overlay(alignment: .topTrailing) { if selected.contains(file.path) { Image(systemName: "checkmark.circle.fill").background(Color.panel, in: Circle()) } }
                         .clipped().cornerRadius(7).accessibilityLabel(file.name)
@@ -130,7 +134,7 @@ struct Browser: View {
                     Button { activate(file) } label: {
                         HStack(spacing: 12) {
                             if selecting { Image(systemName: selected.contains(file.path) ? "checkmark.circle.fill" : "circle") }
-                            Artwork(file: file, api: model.api, local: model.offline)
+                            Artwork(file: file, api: model.nextcloud, local: model.offline)
                                 .frame(width: 44, height: 44).clipped().cornerRadius(10)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(file.name).lineLimit(1).truncationMode(.middle)
@@ -254,7 +258,7 @@ struct Artwork: View {
     @Environment(\.cloudoraTheme) private var theme
     @AppStorage("showThumbnails") private var showThumbnails = true
     let file: Entry
-    let api: Nextcloud
+    let api: Nextcloud?
     let local: Bool
     @State private var image: UIImage?
     var body: some View {
@@ -269,7 +273,9 @@ struct Artwork: View {
         }
         .task(id: file.etag + file.path + String(showThumbnails)) {
             image = nil
-            if showThumbnails && !local && file.photo { image = try? await Thumbnails.shared.image(file, api: api) }
+            if let api = api, showThumbnails && !local && file.photo {
+                image = try? await Thumbnails.shared.image(file, api: api)
+            }
         }
     }
 }
@@ -317,7 +323,9 @@ struct EditSheet: View {
                             if let file = edit.file {
                                 let dest = (choosing ? folder : file.parent) + "/" + name
                                 guard dest != file.path else { throw CloudError.name }
-                                model.change(edit.action == .copy ? .copy(file.path, to: dest) : .move(file.path, to: dest))
+                                model.change(edit.action == .copy
+                                    ? .copy(file.path, to: dest, folder: file.folder)
+                                    : .move(file.path, to: dest, folder: file.folder))
                             } else { model.change(.createFolder(model.path + "/" + name)) }
                             dismiss()
                         } catch { problem = message(error) }
