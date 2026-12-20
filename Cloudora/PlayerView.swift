@@ -11,14 +11,18 @@ struct PlaybackSelection: Identifiable {
     }
 
     let id = UUID()
-    let file: Entry
+    let queue: PlaybackQueue
     let origin: Origin
+    let offlineOnly: Bool
+    let resumes: Bool
+
+    var file: Entry { queue.current }
 }
 
 @MainActor
 final class PlaybackModel: ObservableObject {
     let player = AVPlayer()
-    let selection: PlaybackSelection
+    @Published private(set) var selection: PlaybackSelection
     @Published private(set) var buffering = true
     @Published private(set) var airPlaying = false
     @Published private(set) var speed: Float = 1
@@ -26,6 +30,7 @@ final class PlaybackModel: ObservableObject {
     @Published private(set) var problem: String?
     private let workspace: Workspace
     private var loader: MediaRangeLoader?
+    private var loadAttempt: UUID?
     private var itemObserver: NSKeyValueObservation?
     private var statusObserver: NSKeyValueObservation?
     private var routeObserver: NSKeyValueObservation?
@@ -43,11 +48,14 @@ final class PlaybackModel: ObservableObject {
     }
 
     func start() {
-        guard player.currentItem == nil else { return }
+        guard loadAttempt == nil else { return }
+        let attempt = UUID()
+        loadAttempt = attempt
         problem = nil
         buffering = true
         started = false
         completed = false
+        lastSaved = .distantPast
         elapsed = 0
         do {
             let item: AVPlayerItem
@@ -59,7 +67,7 @@ final class PlaybackModel: ObservableObject {
                 let request = try workspace.api.mediaRequest(for: selection.file.path)
                 let media = try MediaRangeLoader(request: request, name: selection.file.name) { [weak self] error in
                     Task { @MainActor in
-                        guard let self = self, self.player.currentItem != nil else { return }
+                        guard let self = self, self.loadAttempt == attempt else { return }
                         self.showProblem(error)
                     }
                 }
@@ -68,9 +76,11 @@ final class PlaybackModel: ObservableObject {
                 item.preferredForwardBufferDuration = 8
             }
 
-            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
-            try AVAudioSession.sharedInstance().setActive(true)
-            audioActive = true
+            if !audioActive {
+                try AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+                try AVAudioSession.sharedInstance().setActive(true)
+                audioActive = true
+            }
             player.allowsExternalPlayback = true
             player.replaceCurrentItem(with: item)
             observe(item)
@@ -78,7 +88,26 @@ final class PlaybackModel: ObservableObject {
     }
 
     func stop() {
+        releaseItem()
+        if audioActive {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            audioActive = false
+        }
+    }
+
+    func chooseTrack(_ index: Int) {
+        var queue = selection.queue
+        guard queue.select(index) else { return }
+        releaseItem()
+        let origin = workspace.playbackOrigin(for: queue.current, offlineOnly: selection.offlineOnly)
+        selection = PlaybackSelection(queue: queue, origin: origin, offlineOnly: selection.offlineOnly, resumes: false)
+        start()
+    }
+
+    private func releaseItem() {
         if started { savePosition(force: true) }
+        loadAttempt = nil
+        started = false
         player.pause()
         if let timeObserver = timeObserver { player.removeTimeObserver(timeObserver) }
         timeObserver = nil
@@ -92,10 +121,6 @@ final class PlaybackModel: ObservableObject {
         player.replaceCurrentItem(with: nil)
         loader?.close()
         loader = nil
-        if audioActive {
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-            audioActive = false
-        }
     }
 
     func selectSpeed(_ selection: Float) {
@@ -132,23 +157,29 @@ final class PlaybackModel: ObservableObject {
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime,
                                                                object: item, queue: .main) { [weak self] _ in
             Task { @MainActor in
-                self?.completed = true
-                self?.savePosition(force: true)
+                guard let self = self, self.player.currentItem === item else { return }
+                self.completed = true
+                if self.selection.queue.hasNext { self.chooseTrack(self.selection.queue.index + 1) }
+                else { self.savePosition(force: true) }
             }
         }
         failureObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime,
                                                                    object: item, queue: .main) { [weak self] notice in
             let error = notice.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
-            Task { @MainActor in self?.showProblem(error ?? MediaProblem.unavailable) }
+            Task { @MainActor in
+                guard let self = self, self.player.currentItem === item else { return }
+                self.showProblem(error ?? MediaProblem.unavailable)
+            }
         }
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 1, preferredTimescale: 1),
                                                        queue: .main) { [weak self] time in
             Task { @MainActor in
+                guard let self = self, self.player.currentItem === item else { return }
                 let seconds = time.seconds
                 if seconds.isFinite, seconds >= 0, seconds < 1_000_000 {
-                    self?.elapsed = Int(seconds)
+                    self.elapsed = Int(seconds)
                 }
-                self?.savePosition(force: false)
+                self.savePosition(force: false)
             }
         }
     }
@@ -157,7 +188,7 @@ final class PlaybackModel: ObservableObject {
         guard !started, problem == nil else { return }
         started = true
         buffering = false
-        let position = workspace.resumePosition(for: selection.file)
+        let position = selection.resumes ? workspace.resumePosition(for: selection.file) : 0
         let duration = item.duration.seconds
         if position >= 3, !duration.isFinite || position < duration - 3 {
             player.seek(to: CMTime(seconds: position, preferredTimescale: 600)) { [weak self] _ in
@@ -190,6 +221,7 @@ struct PlayerView: View {
     @StateObject private var model: PlaybackModel
     @Environment(\.dismiss) private var dismiss
     @State private var share = false
+    @State private var showsQueue = false
 
     init(workspace: Workspace, selection: PlaybackSelection) {
         self.workspace = workspace
@@ -216,6 +248,7 @@ struct PlayerView: View {
                 }
                 HStack(spacing: 14) {
                     Text(model.selection.file.name).font(.subheadline.weight(.medium)).lineLimit(1)
+                        .accessibilityIdentifier("player-track-title")
                     Spacer(minLength: 4)
                     if model.buffering && model.problem == nil {
                         ProgressView().accessibilityLabel("playerBuffering")
@@ -230,6 +263,7 @@ struct PlayerView: View {
                     if model.airPlaying { Text("playerAirPlayActive").font(.caption) }
                     RoutePicker().frame(width: 44, height: 44)
                 }.padding(.horizontal, 12).background(Color.panel)
+                if model.selection.queue.tracks.count > 1 { queueControls }
             }
             .background(theme.canvas)
             .navigationTitle("Cloudora Player")
@@ -248,6 +282,58 @@ struct PlayerView: View {
         .sheet(isPresented: $share) {
             if let url = model.selection.origin.url { ShareSheet(url: url) }
         }
+        .sheet(isPresented: $showsQueue) { queueSheet }
+    }
+
+    private var queueControls: some View {
+        let queue = model.selection.queue
+        return HStack(spacing: 12) {
+            Button { model.chooseTrack(queue.index - 1) } label: {
+                Label("playerPreviousTrack", systemImage: "backward.end.fill").labelStyle(.iconOnly)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .disabled(!queue.hasPrevious)
+            .accessibilityIdentifier("player-previous-track")
+            Button { showsQueue = true } label: {
+                Label(String(format: tr("playerQueuePosition"), queue.index + 1, queue.tracks.count),
+                      systemImage: "list.bullet")
+                    .font(.subheadline.monospacedDigit())
+                    .frame(minHeight: 44)
+            }
+            .accessibilityLabel("playerQueue")
+            .accessibilityValue(String(format: tr("playerQueuePosition"), queue.index + 1, queue.tracks.count))
+            .accessibilityIdentifier("player-queue")
+            Button { model.chooseTrack(queue.index + 1) } label: {
+                Label("playerNextTrack", systemImage: "forward.end.fill").labelStyle(.iconOnly)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .disabled(!queue.hasNext)
+            .accessibilityIdentifier("player-next-track")
+        }
+        .frame(maxWidth: .infinity)
+        .background(Color.panel)
+    }
+
+    private var queueSheet: some View {
+        NavigationView {
+            List {
+                ForEach(model.selection.queue.tracks.indices, id: \.self) { index in
+                    let playing = model.selection.queue.index == index
+                    Button {
+                        model.chooseTrack(index)
+                        showsQueue = false
+                    } label: {
+                        Label(model.selection.queue.tracks[index].name,
+                              systemImage: playing ? "waveform" : "music.note")
+                    }
+                    .accessibilityAddTraits(playing ? .isSelected : [])
+                    .accessibilityIdentifier("player-queue-track-\(index)")
+                }
+            }
+            .navigationTitle("playerQueue")
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("zipClose") { showsQueue = false } } }
+        }
+        .navigationViewStyle(.stack)
     }
 
     private var playerMenu: some View {
@@ -265,10 +351,10 @@ struct PlayerView: View {
     }
 
     private func fallback(play: Bool) {
-        let file = model.selection.file
+        let selection = model.selection
         model.stop()
         workspace.media = nil
-        workspace.enqueue(play ? .playback(file) : .download(file), file.path)
+        workspace.enqueue(play ? .playback(selection) : .download(selection.file), selection.file.path)
         workspace.navigate(.transfers)
     }
 }

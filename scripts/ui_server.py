@@ -12,17 +12,21 @@ sample = "let greeting = \"Hello\"\n"
 revision = 1
 sample_path = "/cloud/remote.php/dav/files/test/sample.swift"
 audio_path = "/cloud/remote.php/dav/files/test/sample.wav"
+next_audio_path = "/cloud/remote.php/dav/files/test/track-next.wav"
 
-def make_wave():
+def make_wave(seconds):
     output = io.BytesIO()
     with wave.open(output, "wb") as file:
         file.setnchannels(1)
         file.setsampwidth(2)
         file.setframerate(8000)
-        file.writeframes(b"\0" * (8000 * 20 * 2))
+        file.writeframes(b"\0" * (8000 * seconds * 2))
     return output.getvalue()
 
-audio = make_wave()
+tracks = {
+    audio_path: (make_wave(7), "audio-fixture"),
+    next_audio_path: (make_wave(20), "audio-next-fixture"),
+}
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
@@ -51,14 +55,14 @@ class Handler(BaseHTTPRequestHandler):
             self.send("Cloudora UI test authorization", "text/plain")
         elif self.path == sample_path:
             self.send(sample, "text/plain", etag=revision)
-        elif self.path == audio_path:
-            self.send_audio()
+        elif self.path in tracks:
+            self.send_audio(*tracks[self.path])
         elif "/cloud/user?" in self.path:
             self.send({"ocs":{"meta":{"statuscode":200},"data":{"id":"test"}}})
         else:
             self.send_error(404)
 
-    def send_audio(self):
+    def send_audio(self, audio, etag):
         requested = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
         if requested is None:
             self.send_error(400)
@@ -72,7 +76,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "audio/wav")
         self.send_header("Content-Length", str(end - start + 1))
         self.send_header("Content-Range", f"bytes {start}-{end}/{len(audio)}")
-        self.send_header("ETag", '"audio-fixture"')
+        self.send_header("ETag", f'"{etag}"')
         self.end_headers()
         self.wfile.write(audio[start:end+1])
 
@@ -95,15 +99,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_PROPFIND(self):
         if self.path.rstrip("/") == sample_path.rsplit("/", 1)[0]:
+            audio_entries = "".join(f"""
+            <d:response><d:href>{path}</d:href><d:propstat><d:prop>
+            <d:resourcetype/><d:getcontenttype>audio/wav</d:getcontenttype>
+            <d:getcontentlength>{len(audio)}</d:getcontentlength><d:getetag>"{etag}"</d:getetag>
+            </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"""
+            for path, (audio, etag) in tracks.items())
             self.send(f"""<d:multistatus xmlns:d="DAV:"><d:response>
             <d:href>{sample_path}</d:href><d:propstat><d:prop>
             <d:resourcetype/><d:getcontenttype>text/plain</d:getcontenttype>
             <d:getcontentlength>{len(sample.encode())}</d:getcontentlength><d:getetag>"{revision}"</d:getetag>
             </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
-            <d:response><d:href>{audio_path}</d:href><d:propstat><d:prop>
-            <d:resourcetype/><d:getcontenttype>audio/wav</d:getcontenttype>
-            <d:getcontentlength>{len(audio)}</d:getcontentlength><d:getetag>"audio-fixture"</d:getetag>
-            </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>""",
+            {audio_entries}</d:multistatus>""",
                       "application/xml", 207)
         else:
             self.send('<d:multistatus xmlns:d="DAV:"/>', "application/xml", 207)

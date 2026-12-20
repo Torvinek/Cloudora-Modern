@@ -15,9 +15,9 @@ Niezależny klient Nextcloud dla iPhone’a i iPada. SwiftUI, MVVM, URLSession, 
 - Transfery działają kolejno w aktywnej aplikacji. Można je anulować i ponawiać. Przerwanie procesu usuwa kolejkę. Przy dużych plikach potrzebne jest wolne miejsce na urządzeniu. Kopie offline są migawkami i pozostają po usunięciu oryginału z serwera.
 - Aplikacja nie instaluje rozszerzenia File Provider ani usługi synchronizacji w tle. Nie wymaga grup aplikacji, push ani dodatkowych uprawnień podpisu.
 
-## Cloudora 0.1.8-alpha
+## Cloudora 0.1.9-alpha
 
-Pobierz [niepodpisane IPA](https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.8-alpha/Cloudora-0.1.8-alpha.ipa) i plik SHA-256 z tego samego wydania. Na Windowsie porównaj wynik polecenia `Get-FileHash .\Cloudora-0.1.8-alpha.ipa` z sumą z wydania. Ten sam pakiet ARM64 dla urządzeń przyjmują narzędzia podpisujące IPA. Przy podpisie zachowaj identyfikator pl.torvin.cloudora, jeśli pozwala na to Twój profil. Certyfikat i profil obsługuje lokalny instalator.
+Pobierz [niepodpisane IPA](https://github.com/Torvinek/Cloudora-Modern/releases/download/v0.1.9-alpha/Cloudora-0.1.9-alpha.ipa) i plik SHA-256 z tego samego wydania. Na Windowsie porównaj wynik polecenia `Get-FileHash .\Cloudora-0.1.9-alpha.ipa` z sumą z wydania. Ten sam pakiet ARM64 dla urządzeń przyjmują narzędzia podpisujące IPA. Przy podpisie zachowaj identyfikator pl.torvin.cloudora, jeśli pozwala na to Twój profil. Certyfikat i profil obsługuje lokalny instalator.
 
 **Feather.** W Library zaimportuj pobrany IPA z aplikacji Pliki. Wybierz Cloudorę, użyj Sign z certyfikatem i profilem obejmującym urządzenie, następnie wybierz Install przy podpisanej aplikacji. Jeśli iOS poprosi o tryb deweloperski, włącz go w ustawieniach urządzenia. Jailbreak nie jest wymagany.
 
@@ -59,18 +59,20 @@ Pauza działa dla zadań oczekujących i aktywnego transferu, gdy URLSession udo
 
 ## Cloudora Player
 
+Otwarcie pliku audio tworzy kolejkę z utworów widocznych na bieżącej liście w kolejności zgodnej z sortowaniem. Po zakończeniu utworu odtwarzacz przechodzi do następnego. Przyciski **Poprzedni**, **Kolejka muzyki** i **Następny** umożliwiają zmianę utworu w trakcie sesji. Pobranie utworu z ekranu odtwarzacza zachowuje pozycję w kolejce.
+
 Obsługiwane typy plików otwierają się w natywnym Playerze. Rzeczywista obsługa konkretnego pliku zależy od kodeku i urządzenia. Pliki MP4, MOV i M4V można przeglądać obok typowych formatów audio, takich jak M4A, MP3, AAC i WAV. Ścieżki audio i napisy, jeśli są dostępne, prezentuje natywny odtwarzacz.
 
 Player prosi serwer o konkretne fragmenty pliku przez HTTP Range. Jeśli serwer nie odpowiada poprawnym zakresem albo format nie działa w AVKit, dostępne są akcje **Pobierz i odtwórz** oraz **Otwórz w innej aplikacji**. Pozycja odtwarzania jest zapisywana lokalnie dla konkretnego konta i pliku. Menu plików zawiera **Kontynuuj oglądanie** po zapisaniu pozycji.
 
 ## Budowanie i publikacja
 
-Otwórz istniejący Cloudora.xcodeproj w Xcode 16 lub skorzystaj z workflow Cloudora iOS. W Actions pobierz artefakt Cloudora-Modern-unsigned i rozpakuj ZIP. Tag v0.1.8-alpha publikuje prerelease po przejściu testów i walidacji binarium. Numer marketingowy w Info.plist ma format Apple 0.1.7. Numer kompilacji odróżnia kolejne paczki. Tag oraz nazwa IPA opisują kanał alpha.
+Otwórz istniejący Cloudora.xcodeproj w Xcode 16 lub skorzystaj z workflow Cloudora iOS. W Actions pobierz artefakt Cloudora-Modern-unsigned i rozpakuj ZIP. Tag v0.1.9-alpha publikuje prerelease po przejściu testów i walidacji binarium. Numer marketingowy w Info.plist ma format Apple 0.1.9. Numer kompilacji odróżnia kolejne paczki. Tag oraz nazwa IPA opisują kanał alpha.
 
 GitHub Pages podaje wspólny katalog AltStore i Feather, a pliki IPA pobierane są z GitHub Releases. Do Nginx rozpakuj artefakt Nginx-source, zachowaj poprzednie pliki apps/ i wygeneruj adresy dla własnego hosta:
 
 ```sh
-python3 scripts/source.py Cloudora-0.1.8-alpha.ipa --label 0.1.8-alpha --base https://cloudora.example.org --notes "Kosz i wersje"
+python3 scripts/source.py Cloudora-0.1.9-alpha.ipa --label 0.1.9-alpha --base https://cloudora.example.org --notes "Kosz i wersje"
 ```
 
 Dopasuj domenę i certyfikaty w deploy/cloudora.conf. Pliki kluczy podpisujących aplikacje pozostają na urządzeniu użytkownika.

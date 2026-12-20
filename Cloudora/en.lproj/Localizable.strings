@@ -241,6 +241,10 @@
 "playerOpenElsewhere" = "Open in another app";
 "playerAirPlayActive" = "AirPlay active";
 "playerSpeed" = "Speed";
+"playerQueue" = "Music Queue";
+"playerQueuePosition" = "%d of %d";
+"playerPreviousTrack" = "Previous Track";
+"playerNextTrack" = "Next Track";
 "playerContinue" = "Continue watching";
 "playerPlay" = "Play";
 "playerElapsed" = "Elapsed playback time";

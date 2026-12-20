@@ -2,7 +2,7 @@ import Foundation
 
 struct Transfer: Identifiable {
     enum Kind {
-        case upload(URL), download(Entry), keep(Entry), preview(Entry), playback(Entry)
+        case upload(URL), download(Entry), keep(Entry), preview(Entry), playback(PlaybackSelection)
         case mutation(StorageMutation), favorite(Entry), archive(ArchiveWork)
         case checksum(Entry, FileChecksum, offline: Bool)
 

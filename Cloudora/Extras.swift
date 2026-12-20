@@ -169,7 +169,7 @@ struct Transfers: View {
                 if job.pending { Button("cancel", role: .destructive) { model.cancel(job.id) } }
                 if job.canRetry { Button("retry") { model.retry(job.id) } }
                 if let url = job.result {
-                    if case .playback(let file) = job.kind { Button("playerPlay") { model.play(file, from: url) } }
+                    if case .playback(let selection) = job.kind { Button("playerPlay") { model.play(selection, from: url) } }
                     Button("export") { model.presentation = Presentation(content: .export(url)) }
                 }
                 if let digest = job.digest {

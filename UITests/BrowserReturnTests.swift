@@ -94,6 +94,9 @@ final class BrowserReturnTests: XCTestCase {
         let audio = app.staticTexts["sample.wav"]
         XCTAssertTrue(audio.waitForExistence(timeout: 20))
         audio.tap()
+        let title = app.staticTexts["player-track-title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 20))
+        XCTAssertEqual(title.label, "sample.wav")
         let clock = app.staticTexts["player-time"]
         XCTAssertTrue(clock.waitForExistence(timeout: 20))
         let advancing = NSPredicate { _, _ in
@@ -102,6 +105,21 @@ final class BrowserReturnTests: XCTestCase {
         }
         let playback = XCTNSPredicateExpectation(predicate: advancing, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [playback], timeout: 20), .completed)
+
+        let next = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "track-next.wav"), object: title)
+        XCTAssertEqual(XCTWaiter.wait(for: [next], timeout: 25), .completed)
+        XCTAssertFalse(app.buttons["player-next-track"].isEnabled)
+        XCTAssertTrue(app.buttons["player-previous-track"].isEnabled)
+        let secondPlayback = XCTNSPredicateExpectation(predicate: advancing, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [secondPlayback], timeout: 15), .completed)
+
+        app.buttons["player-queue"].tap()
+        let first = app.buttons["player-queue-track-0"]
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["player-queue-track-1"].isSelected)
+        first.tap()
+        let back = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "sample.wav"), object: title)
+        XCTAssertEqual(XCTWaiter.wait(for: [back], timeout: 10), .completed)
     }
 
     private func revealSkyTheme(in app: XCUIApplication) -> XCUIElement {

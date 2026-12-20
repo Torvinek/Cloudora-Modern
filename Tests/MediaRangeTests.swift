@@ -42,6 +42,39 @@ final class MediaRangeTests: XCTestCase {
         XCTAssertThrowsError(try MediaRange(first: Int64.max, length: 2, toEnd: false))
     }
 
+    func testAudioQueueKeepsListingOrderAndStartsAtTheRequestedTrack() {
+        let first = entry("/a.wav")
+        let middle = entry("/b.m4a", revision: "v2")
+        let last = entry("/c.mp3")
+        let listing = [first, entry("/clip.mov"), entry("/folder.wav", folder: true),
+                       entry(middle.path, revision: "v1"), entry("/notes.txt"), last]
+        var queue = PlaybackQueue(startingWith: middle, in: listing)
+        XCTAssertEqual(queue.tracks.map(\.path), [first.path, middle.path, last.path])
+        XCTAssertEqual(queue.current, middle)
+        XCTAssertTrue(queue.hasPrevious)
+        XCTAssertTrue(queue.hasNext)
+        XCTAssertFalse(queue.select(-1))
+        XCTAssertFalse(queue.select(queue.tracks.count))
+        XCTAssertTrue(queue.select(queue.index + 1))
+        XCTAssertEqual(queue.current, last)
+        XCTAssertFalse(queue.hasNext)
+        XCTAssertTrue(queue.select(0))
+        XCTAssertFalse(queue.hasPrevious)
+        XCTAssertFalse(queue.select(0))
+    }
+
+    func testVideoAndAudioOutsideTheListingStaySingleItems() {
+        let audio = entry("/folder/music.wav")
+        let movie = entry("/movie.mp4")
+        let listing = [entry("/other.wav"), movie]
+        XCTAssertEqual(PlaybackQueue(startingWith: audio, in: listing).tracks, [audio])
+        XCTAssertEqual(PlaybackQueue(startingWith: movie, in: listing).tracks, [movie])
+    }
+
+    private func entry(_ path: String, folder: Bool = false, revision: String = "") -> Entry {
+        Entry(path: path, folder: folder, size: 0, mime: "", modified: nil, favorite: false, etag: revision)
+    }
+
     func testPlaybackPositionMatchesTheFileRevision() {
         let old = PlaybackBookmark(path: "/video.mp4", mime: "video/mp4", revision: "v1", seconds: 42, updated: Date(), completed: false)
         XCTAssertEqual(old.position(for: old.entry), 42)

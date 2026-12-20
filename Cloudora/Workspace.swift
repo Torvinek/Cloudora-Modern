@@ -282,14 +282,24 @@ final class Workspace: ObservableObject {
         else { enqueue(.preview(item), item.path) }
     }
 
-    func play(_ item: Entry, from downloaded: URL? = nil) {
-        if let downloaded = downloaded {
-            media = PlaybackSelection(file: item, origin: .local(downloaded))
-        } else if offline || saved.contains(where: {
-            $0.path == item.path && !item.etag.isEmpty && $0.etag == item.etag
-        }) {
-            media = PlaybackSelection(file: item, origin: .local(store.file(item)))
-        } else { media = PlaybackSelection(file: item, origin: .remote) }
+    func play(_ item: Entry) {
+        let queue = PlaybackQueue(startingWith: item, in: visible)
+        media = PlaybackSelection(queue: queue, origin: playbackOrigin(for: item, offlineOnly: offline),
+                                  offlineOnly: offline, resumes: true)
+    }
+
+    func play(_ selection: PlaybackSelection, from downloaded: URL) {
+        media = PlaybackSelection(queue: selection.queue, origin: .local(downloaded),
+                                  offlineOnly: selection.offlineOnly, resumes: selection.resumes)
+    }
+
+    func playbackOrigin(for item: Entry, offlineOnly: Bool) -> PlaybackSelection.Origin {
+        if offlineOnly || (!item.etag.isEmpty && savedPaths.contains(item.path) && saved.contains(where: {
+            $0.path == item.path && $0.etag == item.etag
+        })) {
+            return .local(store.file(item))
+        }
+        return .remote
     }
 
     func resumePosition(for file: Entry) -> Double {
@@ -348,7 +358,7 @@ final class Workspace: ObservableObject {
     }
 
     private enum Receipt {
-        case finished, preview(URL), export(URL), digest(String), playback(Entry, URL)
+        case finished, preview(URL), export(URL), digest(String), playback(PlaybackSelection, URL)
     }
 
     private func execute(_ next: Transfer) async throws -> Receipt {
@@ -372,28 +382,34 @@ final class Workspace: ObservableObject {
             return .finished
         case .checksum(let entry, let algorithm, let local):
             return .digest(try await computeChecksum(next, entry: entry, algorithm: algorithm, local: local))
-        case .keep(let file), .preview(let file), .download(let file), .playback(let file):
-            let url = try store.stage(file.name)
-            do {
-                try await provider.download(file.path, to: url, meter: meter(next))
-                try Task.checkCancellation()
-                switch next.kind {
-                case .keep:
-                    let disk = store
-                    try await Task.detached(priority: .utility) { try disk.save(url, entry: file) }.value
-                    removeStaged(url)
-                    saved.removeAll { $0.path == file.path }
-                    saved.append(file)
-                    if offline { entries = saved }
-                    return .finished
-                case .preview: return .preview(url)
-                case .playback: return .playback(file, url)
-                default: return .export(url)
-                }
-            } catch {
+        case .keep(let file), .preview(let file), .download(let file):
+            return try await download(next, file: file)
+        case .playback(let selection):
+            return try await download(next, file: selection.file)
+        }
+    }
+
+    private func download(_ job: Transfer, file: Entry) async throws -> Receipt {
+        let url = try store.stage(file.name)
+        do {
+            try await provider.download(file.path, to: url, meter: meter(job))
+            try Task.checkCancellation()
+            switch job.kind {
+            case .keep:
+                let disk = store
+                try await Task.detached(priority: .utility) { try disk.save(url, entry: file) }.value
                 removeStaged(url)
-                throw error
+                saved.removeAll { $0.path == file.path }
+                saved.append(file)
+                if offline { entries = saved }
+                return .finished
+            case .preview: return .preview(url)
+            case .playback(let selection): return .playback(selection, url)
+            default: return .export(url)
             }
+        } catch {
+            removeStaged(url)
+            throw error
         }
     }
 
@@ -460,9 +476,9 @@ final class Workspace: ObservableObject {
             case .export(let url):
                 transfers[index].result = url
                 if presentation == nil && media == nil { presentation = Presentation(content: .export(url)) }
-            case .playback(let file, let url):
+            case .playback(let selection, let url):
                 transfers[index].result = url
-                if presentation == nil && media == nil { play(file, from: url) }
+                if presentation == nil && media == nil { play(selection, from: url) }
             }
             setStatus(job.id, .done)
             if job.shouldRefresh { scheduleListingReload() }
