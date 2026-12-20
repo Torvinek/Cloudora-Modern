@@ -9,7 +9,7 @@
 | 5 | SMB | Konta z szyfrowanym SMB3, operacje na plikach i transfery. Pozostały testy na fizycznym iPhonie. |
 | 6 | SFTP | Konta z przypiętym publicznym kluczem hosta, operacje na plikach i transfery. Pozostały testy na fizycznym iPhonie. |
 | 7 | Diagnostyka | Osobne wyniki statusu Nextcloud, OCS i WebDAV w Ustawieniach. |
-| 8 | Pomiary sieci | Test transferu i zweryfikowane profile LAN/WAN. |
+| 8 | Pomiary sieci | Pomiar pobierania do 8 MiB z własnego serwera Nextcloud lub WebDAV, profile kolejki LAN i WAN. |
 | 9 | Stabilizacja | Profilowanie na iPhonie 8 Plus, testy aktualizacji i podpisywania oraz kompilacja IPA. |
 
 ## Zasady kolejnych zmian

@@ -366,7 +366,10 @@ final class Workspace: ObservableObject {
     }
 
     func pump() {
-        let limit = UserDefaults.standard.object(forKey: "parallelTransfers") as? Int ?? 1
+        let preferences = UserDefaults.standard
+        let custom = preferences.object(forKey: "parallelTransfers") as? Int ?? 1
+        let profile = TransferProfile(rawValue: preferences.string(forKey: "transferProfile") ?? "") ?? .custom
+        let limit = profile.parallelTransfers(custom: custom)
         while let next = transfers.first(where: { $0.status == .queued }),
               next.access.canStart(while: Array(active.values), limit: limit) {
             active[next.id] = next.access

@@ -20,6 +20,10 @@ Wybierz **SMB3** podczas dodawania konta, wpisz adres udziału, np. `smb://nas.e
 
 Wybierz **SFTP** i wpisz adres własnego serwera, np. sftp://nas.example.org:2222/Pliki. Podaj login i hasło oraz publiczny klucz hosta w formacie OpenSSH. Klucz otrzymasz od administratora serwera. Cloudora pokaże jego odcisk SHA-256 i sprawdzi, czy serwer przedstawia ten sam klucz.
 
+### Pomiary sieci
+
+Na koncie Nextcloud lub WebDAV wybierz **Zmierz pobieranie** w menu pliku o rozmiarze co najmniej 1 MiB. Test pobiera próbkę do 8 MiB z tego serwera i pokazuje czas odpowiedzi oraz szybkość pobierania. W ustawieniach transferów profil LAN przewiduje dwa jednoczesne transfery, profil WAN jeden, a profil własny pozwala wybrać limit.
+
 ## Korzystanie
 
 - W Plikach przycisk + tworzy folder lub otwiera selektor plików i zdjęć. W menu pliku są operacje WebDAV, eksport, kopia offline i publiczny link tylko do odczytu. Link działa zgodnie z polityką serwera.

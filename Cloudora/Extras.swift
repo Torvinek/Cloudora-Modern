@@ -10,6 +10,7 @@ struct Preferences: View {
     @AppStorage("accent") private var accent = "iris"
     @AppStorage("wifiOnly") private var wifiOnly = false
     @AppStorage("parallelTransfers") private var parallelTransfers = 1
+    @AppStorage("transferProfile") private var transferProfile = TransferProfile.custom.rawValue
     @AppStorage("fileGrid") private var fileGrid = false
     @AppStorage("fileSort") private var fileSort = Ordering.byName.rawValue
     @AppStorage("showThumbnails") private var showThumbnails = true
@@ -94,9 +95,22 @@ struct Preferences: View {
             }
             Section(header: Text("transfers")) {
                 Toggle("wifiOnly", isOn: $wifiOnly)
-                Picker("queueParallel", selection: $parallelTransfers) {
-                    ForEach(1...3, id: \.self) { Text(String($0)).tag($0) }
-                }.onChange(of: parallelTransfers) { _ in model.pump() }
+                Picker("networkProfile", selection: $transferProfile) {
+                    ForEach(TransferProfile.allCases, id: \.self) { profile in
+                        Text(profile.title).tag(profile.rawValue)
+                    }
+                }
+                .onChange(of: transferProfile) { _ in model.pump() }
+                if transferProfile == TransferProfile.custom.rawValue {
+                    Picker("queueParallel", selection: $parallelTransfers) {
+                        ForEach(1...3, id: \.self) { Text(String($0)).tag($0) }
+                    }.onChange(of: parallelTransfers) { _ in model.pump() }
+                } else {
+                    Text(String(format: tr("networkProfileSlots"),
+                                (TransferProfile(rawValue: transferProfile) ?? .custom)
+                                    .parallelTransfers(custom: parallelTransfers)))
+                        .foregroundColor(.secondary)
+                }
             }
             Section(header: Text("diagnosticSection")) {
                 Button("diagnose") { Task { await model.diagnose() } }

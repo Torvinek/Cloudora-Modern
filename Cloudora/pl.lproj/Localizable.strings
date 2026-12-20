@@ -297,3 +297,11 @@
 "sftpHostKey" = "Publiczny klucz hosta (OpenSSH)";
 "sftpInvalidKey" = "Wpisz publiczny klucz hosta w formacie OpenSSH.";
 "sftpConnectionFailed" = "Nie udało się zweryfikować połączenia SFTP lub zalogować. Sprawdź zaufany klucz hosta i dane konta.";
+
+"networkProfile" = "Profil transferów";
+"networkCustom" = "Własny";
+"networkProfileSlots" = "Jednoczesne transfery: %d";
+"networkMeasure" = "Zmierz pobieranie";
+"networkRunning" = "Pomiar próbki do 8 MB…";
+"networkSpeed" = "Pobieranie próbki %.1f Mb/s";
+"networkResponse" = "Odpowiedź serwera %.0f ms";

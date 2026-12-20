@@ -9,6 +9,7 @@ struct Browser: View {
     @State private var selected = Set<String>()
     @State private var trash = false
     @State private var versionedFile: Entry?
+    @State private var measurementFile: Entry?
     @State private var document: TextEditorRequest?
     @State private var archive: ArchiveRequest?
     @State private var details: Entry?
@@ -40,6 +41,9 @@ struct Browser: View {
         }
         .sheet(isPresented: $scanner) { ScanComposer(workspace: model, folder: target) }
         .sheet(isPresented: $gallery) { Gallery(model: model, folder: target) }
+        .sheet(item: $measurementFile) { file in
+            DownloadMeasurementView(provider: model.provider, file: file)
+        }
         .sheet(isPresented: $trash) {
             if let nextcloud = model.nextcloud { TrashPanel(model: model, api: nextcloud) }
         }
@@ -244,6 +248,9 @@ struct Browser: View {
                     Button("recoverVersions") { versionedFile = file }
                 }
                 Button("download") { model.enqueue(.download(file), file.path) }
+                if file.size >= DownloadMeasurement.minimumSize, model.provider.capabilities.contains(.httpResources) {
+                    Button("networkMeasure") { measurementFile = file }
+                }
                 Button("keep") { model.enqueue(.keep(file), file.path) }
             }
             if model.provider.capabilities.contains(.publicLinks) { Button("share") { sharing = file } }

@@ -297,3 +297,11 @@
 "sftpHostKey" = "Public host key (OpenSSH)";
 "sftpInvalidKey" = "Enter the server’s public host key in OpenSSH format.";
 "sftpConnectionFailed" = "Could not verify or authenticate the SFTP connection. Check the trusted host key and account.";
+
+"networkProfile" = "Transfer profile";
+"networkCustom" = "Custom";
+"networkProfileSlots" = "Concurrent transfers: %d";
+"networkMeasure" = "Measure download speed";
+"networkRunning" = "Measuring up to 8 MB…";
+"networkSpeed" = "Sample download %.1f Mb/s";
+"networkResponse" = "Server response %.0f ms";
