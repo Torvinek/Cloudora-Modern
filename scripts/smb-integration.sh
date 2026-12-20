@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-sudo apt-get install -y -qq samba
+sudo apt-get install -y -qq samba smbclient
 root="$(mktemp -d "$RUNNER_TEMP/cloudora-smb.XXXXXXXX")"
 mkdir -p "$root"/{run,state,lock,cache,private} "$root/share/Folder A"
 printf 'Cloudora Samba integration\n' > "$root/share/Folder A/smb-test.txt"
@@ -25,6 +25,7 @@ cat > "$root/smb.conf" <<EOF
     cache directory = $root/cache
     private dir = $root/private
     log file = $root/samba.log
+    log level = 2
 [cloudora]
     path = $root/share
     valid users = $CLOUDORA_SMB_TEST_USER
@@ -39,6 +40,11 @@ for n in {1..20}; do
     sleep 1
 done
 # Match the app's Swift 5 language mode for the AMSMB2 dependency on Linux.
+if ! PASSWD="$CLOUDORA_SMB_TEST_PASSWORD" smbclient //127.0.0.1/cloudora -p 1445 \
+    -U "$CLOUDORA_SMB_TEST_USER" --client-protection=encrypt -c 'cd "Folder A"; ls'; then
+    sudo tail -n 40 "$root/samba.log" || true
+    exit 1
+fi
 if ! swift test --build-system native -Xswiftc -swift-version -Xswiftc 5 --filter SMBShareTests; then
     sudo tail -n 40 "$root/samba.log" || true
     exit 1

@@ -31,6 +31,6 @@ final class SMBShareTests: XCTestCase {
         do {
             _ = try await share.listRoot(login: login, password: password + "-invalid")
             XCTFail("Samba accepted incorrect credentials")
-        } catch {}
+        } catch SMBShare.SMBError.connect {}
     }
 }

@@ -40,16 +40,26 @@ extension SMBShare {
         guard let manager = SMB2Manager(url: server, credential: credential) else { throw CloudError.address }
         manager.timeout = 15
         try Task.checkCancellation()
+        let entries: [[URLResourceKey: Any]]
         do {
             try await manager.connectShare(name: name, encrypted: true)
-            let entries = try await manager.contentsOfDirectory(atPath: folder)
-            try await manager.disconnectShare()
-            try Task.checkCancellation()
-            return entries.compactMap { $0[.nameKey] as? String }
         } catch {
             try? await manager.disconnectShare()
-            throw error
+            throw SMBError.connect(error)
         }
+        do {
+            entries = try await manager.contentsOfDirectory(atPath: folder)
+        } catch {
+            try? await manager.disconnectShare()
+            throw SMBError.list(error)
+        }
+        try? await manager.disconnectShare()
+        try Task.checkCancellation()
+        return entries.compactMap { $0[.nameKey] as? String }
+    }
+
+    enum SMBError: Error {
+        case connect(Error), list(Error)
     }
 }
 #endif
