@@ -6,7 +6,7 @@
 | 2 | Menedżer plików | Szczegóły, sumy kontrolne, ZIP, edytor, kosz, wersje, skaner i wspólna kolejka w kodzie. Trwałe wznawianie po zamknięciu aplikacji jest osobnym zadaniem. |
 | 3 | Cloudora Player | AVKit, lokalne pliki, HTTPS Range, AirPlay, zapamiętywanie pozycji i kolejka muzyki. Odtwarzanie w tle, PiP i playlisty pozostają do rozbudowy. |
 | 4 | MultiServer i standardowy WebDAV | Osobne konta WebDAV przez HTTPS, wspólne operacje na plikach i diagnostyka. |
-| 5 | SMB2/3 | Wybór biblioteki i weryfikacja licencji, iOS 15, ARM64 i podpisu IPA. |
+| 5 | SMB2/3 | Próba połączenia i odczytu folderu przez szyfrowane SMB3 w pakiecie Swift. Następnie integracja z aplikacją i test na urządzeniu. |
 | 6 | SFTP | Provider z weryfikacją klucza hosta i uwierzytelnianiem SSH. |
 | 7 | Diagnostyka | Rozbudowane wyniki połączenia i status Nextcloud. |
 | 8 | Pomiary sieci | Test transferu i zweryfikowane profile LAN/WAN. |
@@ -19,6 +19,10 @@
 - Rozpakowywanie ZIP wymaga weryfikacji ścieżek, limitów rozmiaru, liczby wpisów i rozpakowywania do izolowanego katalogu roboczego przed zapisem docelowym.
 - Testy obejmują Nextcloud po HTTPS z portem i podkatalogiem. Dla kolejnych protokołów dodawaj test integracyjny przed udostępnieniem ich użytkownikom.
 - Trwałe wznawianie transferów, odtwarzanie w tle i wydajność na iOS 15 oraz 16 wymagają osobnej weryfikacji na urządzeniach.
+
+## SMB
+
+Testy połączeń korzystają z [AMSMB2 4.0.3](https://github.com/amosavian/AMSMB2/releases/tag/4.0.3), które deklaruje iOS 13+ i bibliotekę dynamiczną. Kod testów wymaga szyfrowania SMB3 i sprawdza poprawne oraz błędne logowanie do Samby. Włączenie SMB w aplikacji zależy od weryfikacji połączenia w sieci lokalnej na iOS i dołączenia informacji o licencji LGPL 2.1 oraz źródłach biblioteki przy dystrybucji. Obsługa udziałów SMB2 pozostaje osobnym krokiem.
 
 ## Weryfikacja
 
