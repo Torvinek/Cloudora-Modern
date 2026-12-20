@@ -1,5 +1,9 @@
 # Historia zmian
 
+## W przygotowaniu
+
+- Ustawienia pokazują osobne wyniki diagnostyki Nextcloud, OCS i WebDAV, w tym stan instalacji, wersję serwera i przyczynę błędu.
+
 ## 0.1.9-alpha
 
 - Dodano osobny tryb WebDAV przez HTTPS, także dla adresów z własnym portem i folderem. Dotychczasowe konta otwierają się jako Nextcloud.

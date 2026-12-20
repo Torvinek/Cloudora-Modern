@@ -54,6 +54,14 @@ final class BrowserReturnTests: XCTestCase {
         }
         XCTAssertTrue(diagnostics.isHittable)
         XCTAssertLessThanOrEqual(diagnostics.frame.maxY, tabBar.frame.minY)
+        diagnostics.tap()
+        let status = app.descendants(matching: .any)["diagnostic-installation"].firstMatch
+        for _ in 0..<4 {
+            if status.waitForExistence(timeout: 3), status.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(status.isHittable)
+        XCTAssertTrue(status.label.contains("32.0.0"))
         let settingsPin = app.buttons["settings-pin"]
         for _ in 0..<8 {
             if settingsPin.isHittable { break }

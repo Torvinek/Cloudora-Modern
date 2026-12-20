@@ -272,3 +272,17 @@
 "webDAVHint" = "Połącz się z folderem WebDAV na swoim serwerze.";
 "webDAVAddress" = "Adres WebDAV";
 "serverPassword" = "Hasło do serwera";
+
+"diagnosticSection" = "Połączenie";
+"diagnosticRunning" = "Sprawdzanie połączenia…";
+"diagnosticInstallation" = "Stan Nextcloud";
+"diagnosticVersion" = "Wersja serwera %@";
+"diagnosticOK" = "Połączenie działa";
+"diagnosticNotInstalled" = "Instalacja Nextcloud jest nieukończona.";
+"diagnosticMaintenance" = "Nextcloud jest w trybie konserwacji.";
+"diagnosticUpgrade" = "Nextcloud wymaga aktualizacji bazy danych.";
+"diagnosticDNS" = "Nie udało się odnaleźć adresu serwera.";
+"diagnosticOffline" = "Brak połączenia z siecią.";
+"diagnosticTimeout" = "Serwer nie odpowiedział na czas.";
+"diagnosticRedirect" = "Serwer przekierował żądanie. Podaj końcowy adres HTTPS.";
+"diagnosticUnavailable" = "Serwer jest chwilowo niedostępny (HTTP 503).";

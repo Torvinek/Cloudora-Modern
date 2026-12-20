@@ -105,8 +105,8 @@ final class Workspace: ObservableObject {
     @Published var loading = false
     @Published var error: String?
     @Published var history = [String]()
-    @Published var diagnostics = ""
-    @Published var checking = false
+    @Published private(set) var diagnostics: [ServerCheck] = []
+    @Published private(set) var checking = false
     @Published private(set) var recovery: RecoveryFeatures?
     @Published var quota: Profile.Quota?
     @Published private(set) var transfers = [Transfer]()
@@ -159,21 +159,12 @@ final class Workspace: ObservableObject {
     }
 
     func diagnose() async {
+        guard !checking else { return }
         checking = true
+        diagnostics = []
         defer { checking = false }
-        do {
-            if let nextcloud = nextcloud {
-                diagnostics = "OCS…"
-                let version = try await nextcloud.serverVersion()
-                diagnostics = "Nextcloud " + version + " · OCS ✓ · WebDAV…"
-                _ = try await provider.children(at: "")
-                diagnostics = "Nextcloud " + version + " · OCS ✓ · WebDAV ✓"
-            } else {
-                diagnostics = "WebDAV…"
-                try await WebDAV(account: account).validateRoot()
-                diagnostics = "WebDAV ✓"
-            }
-        } catch { diagnostics += " · " + message(error) }
+        let checks = await ServerCheck.run(for: account)
+        if !Task.isCancelled { diagnostics = checks }
     }
 
     var busy: Bool { changing || preparing > 0 || transfers.contains(where: \.pending) }

@@ -121,6 +121,15 @@ struct Nextcloud {
         return body.data
     }
 
+    func installationStatus() async throws -> NextcloudStatus {
+        var request = URLRequest(url: account.server.appendingPathComponent("status.php"))
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.timeoutInterval = 15
+        let (data, response) = try await HTTP.session.data(for: request)
+        try HTTP.check(response)
+        return try JSONDecoder().decode(NextcloudStatus.self, from: data)
+    }
+
     func serverVersion() async throws -> String {
         struct Capabilities: Decodable {
             struct Version: Decodable { let string: String }

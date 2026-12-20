@@ -56,6 +56,9 @@ final class ServerTests: XCTestCase {
             XCTFail("WebDAV rejected credentials must prevent connecting")
         } catch CloudError.http(401) {}
         try await dav.validateRoot()
+        let checks = await ServerCheck.run(for: dav.account)
+        XCTAssertEqual(checks.map(\.service), [.webDAV])
+        XCTAssertEqual(checks.first?.result, .success())
 
         let folder = "/WebDAV test " + UUID().uuidString
         try await dav.perform(.createFolder(folder))
@@ -109,6 +112,14 @@ final class ServerTests: XCTestCase {
         let profile = try await api.profile()
         XCTAssertEqual(profile.id, "tester")
         XCTAssertEqual(profile.quota?.limit, 250 * 1_073_741_824)
+        let checks = await ServerCheck.run(for: api.account)
+        XCTAssertEqual(checks.map(\.service), [.installation, .ocs, .webDAV])
+        if case .success(let version) = checks.first?.result {
+            XCTAssertFalse(version?.isEmpty ?? true)
+        } else {
+            XCTFail("Nextcloud status must return the server version")
+        }
+        XCTAssertEqual(checks.dropFirst().map(\.result), [.success(), .success()])
         let folder = "/Alpha " + UUID().uuidString
         try await provider.perform(.createFolder(folder))
         let local = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

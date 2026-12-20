@@ -59,6 +59,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(sample, "text/plain", etag=revision)
         elif self.path in tracks:
             self.send_audio(*tracks[self.path])
+        elif self.path == "/cloud/status.php":
+            self.send({"installed": True, "maintenance": False, "needsDbUpgrade": False, "versionstring": "32.0.0"})
         elif "/cloud/user?" in self.path:
             self.send({"ocs":{"meta":{"statuscode":200},"data":{"id":"test"}}})
         else:
@@ -103,6 +105,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == dav_root:
             self.send_webdav_listing()
         elif self.path.rstrip("/") == sample_path.rsplit("/", 1)[0]:
+            if self.headers.get("Depth") == "0":
+                self.send_collection(self.path)
+                return
             audio_entries = "".join(f"""
             <d:response><d:href>{path}</d:href><d:propstat><d:prop>
             <d:resourcetype/><d:getcontenttype>audio/wav</d:getcontenttype>
@@ -130,7 +135,10 @@ class Handler(BaseHTTPRequestHandler):
         child = f"""<d:response><d:href>{dav_file}</d:href><d:propstat><d:prop>
         <d:resourcetype/><d:getcontenttype>text/plain</d:getcontenttype>
         </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>""" if depth == "1" else ""
-        self.send(f"""<d:multistatus xmlns:d="DAV:"><d:response><d:href>{dav_root}</d:href>
+        self.send_collection(dav_root, child)
+
+    def send_collection(self, path, child=""):
+        self.send(f"""<d:multistatus xmlns:d="DAV:"><d:response><d:href>{path}</d:href>
         <d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop>
         <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>{child}</d:multistatus>""",
                   "application/xml", 207)

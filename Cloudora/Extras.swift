@@ -97,9 +97,32 @@ struct Preferences: View {
                 Picker("queueParallel", selection: $parallelTransfers) {
                     ForEach(1...3, id: \.self) { Text(String($0)).tag($0) }
                 }.onChange(of: parallelTransfers) { _ in model.pump() }
+            }
+            Section(header: Text("diagnosticSection")) {
                 Button("diagnose") { Task { await model.diagnose() } }
                     .accessibilityIdentifier("server-diagnostics").disabled(model.checking)
-                if !model.diagnostics.isEmpty { Text(model.diagnostics).font(.footnote) }
+                if model.checking { ProgressView("diagnosticRunning") }
+                ForEach(model.diagnostics) { check in
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(check.service.title).font(.subheadline.bold())
+                        switch check.result {
+                        case .success(let version):
+                            Label(version.flatMap { $0.isEmpty ? nil : $0 }.map {
+                                String(format: tr("diagnosticVersion"), $0)
+                            } ?? tr("diagnosticOK"), systemImage: "checkmark.circle.fill")
+                                .foregroundColor(.secondary)
+                        case .warning(let explanation):
+                            Label(explanation, systemImage: "exclamationmark.triangle")
+                                .foregroundColor(.secondary)
+                        case .failure(let explanation):
+                            Label(explanation, systemImage: "xmark.circle")
+                                .foregroundColor(.red)
+                        }
+                    }
+                    .font(.footnote)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("diagnostic-" + check.service.rawValue)
+                }
             }
 
         }

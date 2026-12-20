@@ -272,3 +272,17 @@
 "webDAVHint" = "Connect to a WebDAV folder on your own server.";
 "webDAVAddress" = "WebDAV address";
 "serverPassword" = "Server password";
+
+"diagnosticSection" = "Connection";
+"diagnosticRunning" = "Testing connection…";
+"diagnosticInstallation" = "Nextcloud status";
+"diagnosticVersion" = "Server version %@";
+"diagnosticOK" = "Connection succeeded";
+"diagnosticNotInstalled" = "Nextcloud installation is incomplete.";
+"diagnosticMaintenance" = "Nextcloud is in maintenance mode.";
+"diagnosticUpgrade" = "Nextcloud needs a database upgrade.";
+"diagnosticDNS" = "Could not resolve the server address.";
+"diagnosticOffline" = "No network connection.";
+"diagnosticTimeout" = "The server took too long to respond.";
+"diagnosticRedirect" = "The server redirected the request. Use the final HTTPS address.";
+"diagnosticUnavailable" = "The server is temporarily unavailable (HTTP 503).";
