@@ -37,7 +37,7 @@ struct DownloadMeasurement {
         guard size > 1 else { throw MediaProblem.invalidRange }
         // Some WebDAV servers reply with HTTP 200 when a range covers the entire file.
         let limit = min(Int64(sampleLimit), size - 1)
-        let range = try MediaRange(first: 0, length: Int(limit), toEnd: false)
+        let range = try MediaRange(first: 1, length: Int(limit), toEnd: false)
         var sample = request
         sample.cachePolicy = .reloadIgnoringLocalCacheData
         range.apply(to: &sample, revision: revision)
@@ -92,8 +92,8 @@ private final class DownloadSampleReader: RedirectPolicy, URLSessionDownloadDele
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
                     totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
-        let status = (downloadTask.response as? HTTPURLResponse)?.statusCode
-        if status != 206 || totalBytesWritten > limit || totalBytesExpectedToWrite > limit {
+        let wrongStatus = (downloadTask.response as? HTTPURLResponse).map { $0.statusCode != 206 } ?? false
+        if wrongStatus || totalBytesWritten > limit || totalBytesExpectedToWrite > limit {
             lock.lock()
             invalid = true
             lock.unlock()

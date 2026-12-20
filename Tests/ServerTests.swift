@@ -141,10 +141,19 @@ final class ServerTests: XCTestCase {
         XCTAssertEqual(reported.length, Int64(payload.count))
         XCTAssertEqual(reported.bytes, 5)
         XCTAssertEqual(body, payload.subdata(in: 3..<8))
-        let measurement = try await DownloadMeasurement.run(provider.mediaRequest(for: path),
-                                                            revision: nil, size: Int64(payload.count))
-        XCTAssertEqual(measurement.bytes, Int64(payload.count - 1))
-        XCTAssertGreaterThan(measurement.megabitsPerSecond, 0)
+        do {
+            let measurement = try await DownloadMeasurement.run(provider.mediaRequest(for: path),
+                                                                revision: nil, size: Int64(payload.count))
+            XCTAssertEqual(measurement.bytes, Int64(payload.count - 1))
+            XCTAssertGreaterThan(measurement.megabitsPerSecond, 0)
+        } catch {
+            var diagnostic = try provider.mediaRequest(for: path)
+            diagnostic.setValue("bytes=1-\(payload.count - 1)", forHTTPHeaderField: "Range")
+            diagnostic.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
+            let (data, reply) = try await HTTP.session.data(for: diagnostic)
+            let response = reply as? HTTPURLResponse
+            XCTFail("Measurement failed: \(error), diagnostic response \(response?.statusCode ?? 0), \(data.count) bytes")
+        }
         let recovery = try await api.recoveryFeatures()
         XCTAssertTrue(recovery?.trash == true)
         XCTAssertTrue(recovery?.versions == true)
