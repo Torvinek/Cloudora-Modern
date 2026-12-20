@@ -5,12 +5,15 @@ import time
 from urllib.parse import urlsplit
 from selenium import webdriver
 from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
 
 url = sys.argv[1]
 assert urlsplit(url).netloc == "localhost:8443"
 options = webdriver.ChromeOptions()
 options.add_argument("--headless=new")
 options.add_argument("--no-sandbox")
+options.add_argument("--disable-dev-shm-usage")
+options.add_argument("--lang=en-US")
 options.accept_insecure_certs = True
 with webdriver.Chrome(options=options) as browser:
     browser.get(url)
@@ -32,6 +35,10 @@ with webdriver.Chrome(options=options) as browser:
             grant = "grant" in ((active[0].get_attribute("value") or "") + active[0].text).lower()
             active[0].click()
             if grant:
+                WebDriverWait(browser, 30).until(
+                    lambda page: any(heading.text == "Account connected"
+                                     for heading in page.find_elements(By.CSS_SELECTOR, ".picker-window h2"))
+                )
                 break
         time.sleep(0.7)
     else:

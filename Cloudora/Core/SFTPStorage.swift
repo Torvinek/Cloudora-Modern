@@ -1,5 +1,6 @@
 import Foundation
 import Citadel
+import Logging
 import NIOCore
 import NIOSSH
 
@@ -89,7 +90,9 @@ struct SFTPStorage: StorageProvider {
         do {
             result = .success(try await withTaskCancellationHandler(operation: {
                 try Task.checkCancellation()
-                return try await client.withSFTP(operation)
+                var logger = Logger(label: "pl.torvin.cloudora.sftp")
+                logger.logLevel = .critical
+                return try await client.withSFTP(logger: logger, operation)
             }, onCancel: { Task { try? await client.close() } }))
         } catch { result = .failure(error) }
         try? await client.close()
