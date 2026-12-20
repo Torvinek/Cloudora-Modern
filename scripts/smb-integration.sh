@@ -29,7 +29,7 @@ cat > "$root/smb.conf" <<EOF
 [cloudora]
     path = $root/share
     valid users = $CLOUDORA_SMB_TEST_USER
-    read only = yes
+    read only = no
 EOF
 printf '%s\n%s\n' "$CLOUDORA_SMB_TEST_PASSWORD" "$CLOUDORA_SMB_TEST_PASSWORD" |
   sudo smbpasswd -c "$root/smb.conf" -s -a "$CLOUDORA_SMB_TEST_USER"

@@ -6,7 +6,7 @@
 | 2 | Menedżer plików | Szczegóły, sumy kontrolne, ZIP, edytor, kosz, wersje, skaner i wspólna kolejka w kodzie. Trwałe wznawianie po zamknięciu aplikacji jest osobnym zadaniem. |
 | 3 | Cloudora Player | AVKit, lokalne pliki, HTTPS Range, AirPlay, zapamiętywanie pozycji i kolejka muzyki. Odtwarzanie w tle, PiP i playlisty pozostają do rozbudowy. |
 | 4 | MultiServer i standardowy WebDAV | Osobne konta WebDAV przez HTTPS, wspólne operacje na plikach i diagnostyka. |
-| 5 | SMB2/3 | Próba połączenia i odczytu folderu przez szyfrowane SMB3 w pakiecie Swift. Następnie integracja z aplikacją i test na urządzeniu. |
+| 5 | SMB | Konta z szyfrowanym SMB3, operacje na plikach i transfery. Pozostały testy na fizycznym iPhonie. |
 | 6 | SFTP | Walidacja adresu i przypiętego odcisku klucza hosta. Kolejny krok to podłączenie biblioteki SSH i test z OpenSSH. |
 | 7 | Diagnostyka | Osobne wyniki statusu Nextcloud, OCS i WebDAV w Ustawieniach. |
 | 8 | Pomiary sieci | Test transferu i zweryfikowane profile LAN/WAN. |
@@ -22,7 +22,7 @@
 
 ## SMB
 
-Testy połączeń korzystają z [AMSMB2 4.0.3](https://github.com/amosavian/AMSMB2/releases/tag/4.0.3), które deklaruje iOS 13+ i bibliotekę dynamiczną. Kod testów wymaga szyfrowania SMB3 i sprawdza poprawne oraz błędne logowanie do Samby. Włączenie SMB w aplikacji zależy od weryfikacji połączenia w sieci lokalnej na iOS i dołączenia informacji o licencji LGPL 2.1 oraz źródłach biblioteki przy dystrybucji. Obsługa udziałów SMB2 pozostaje osobnym krokiem.
+Cloudora używa [AMSMB2 4.0.3](https://github.com/amosavian/AMSMB2/releases/tag/4.0.3). Test Samby wymaga szyfrowania SMB3 i obejmuje logowanie, transfery i operacje na plikach. Szczegóły licencji i instrukcję zastąpienia biblioteki opisuje plik `Cloudora/THIRD-PARTY-NOTICES.md`.
 
 ## Weryfikacja
 

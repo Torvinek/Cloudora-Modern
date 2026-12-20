@@ -222,7 +222,8 @@ struct Browser: View {
                 else { model.enqueue(.download(file), file.path) }
             }
         }
-        if !file.folder, let language = TextLanguage(name: file.name) {
+        if !file.folder, model.offline || model.provider.capabilities.contains(.httpResources),
+           let language = TextLanguage(name: file.name) {
             Button("textOpen") { document = TextEditorRequest(entry: file, language: language, offline: model.offline) }
         }
         if !file.folder && file.name.lowercased().hasSuffix(".zip") {

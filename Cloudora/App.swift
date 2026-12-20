@@ -67,7 +67,15 @@ struct SignIn: View {
     @State private var problem: String?
     @State private var waiting = false
 
-    private var usesCredentials: Bool { manual || kind == .webDAV }
+    private var usesCredentials: Bool { manual || kind != .nextcloud }
+
+    private var connectionFields: (hint: String, address: String, example: String) {
+        switch kind {
+        case .nextcloud: return ("connectHint", "server", "https://cloud.example.org")
+        case .webDAV: return ("webDAVHint", "webDAVAddress", "https://files.example.org/dav/")
+        case .smb: return ("smbHint", "smbAddress", "smb://nas.example.org/share")
+        }
+    }
 
     var body: some View {
         ScrollView {
@@ -77,7 +85,7 @@ struct SignIn: View {
                     .shadow(color: theme.accent.opacity(0.24), radius: 16, y: 8)
                 VStack(spacing: 6) {
                     Text("Cloudora").font(.system(.largeTitle, design: .rounded).bold())
-                    Text(kind == .nextcloud ? tr("connectHint") : tr("webDAVHint"))
+                    Text(tr(connectionFields.hint))
                         .foregroundColor(.secondary).multilineTextAlignment(.center)
                 }
                 VStack(alignment: .leading, spacing: 16) {
@@ -88,13 +96,13 @@ struct SignIn: View {
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("server-type")
-                    .onChange(of: kind) { _ in
+                    .onChange(of: kind) { newKind in
+                        if address.hasSuffix("://") { address = newKind.prefix }
                         password = ""
                         problem = nil
                     }
-                    Text(kind == .nextcloud ? tr("server") : tr("webDAVAddress")).font(.subheadline.bold())
-                    TextField(kind == .nextcloud ? "https://cloud.example.org" : "https://files.example.org/dav/",
-                              text: $address)
+                    Text(tr(connectionFields.address)).font(.subheadline.bold())
+                    TextField(connectionFields.example, text: $address)
                         .keyboardType(.URL).textContentType(.URL)
                         .accessibilityIdentifier("server-address")
                     if usesCredentials {
@@ -192,7 +200,7 @@ struct SignIn: View {
         job = Task { @MainActor in
             defer { if !Task.isCancelled { job = nil; waiting = false } }
             do {
-                let url = try Paths.server(address)
+                let url = try kind.address(address)
                 if usesCredentials {
                     try await accounts.connect(server: url, login: login, password: password, kind: kind)
                 } else {

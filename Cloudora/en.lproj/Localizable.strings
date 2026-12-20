@@ -286,3 +286,8 @@
 "diagnosticTimeout" = "The server took too long to respond.";
 "diagnosticRedirect" = "The server redirected the request. Use the final HTTPS address.";
 "diagnosticUnavailable" = "The server is temporarily unavailable (HTTP 503).";
+
+"smbHint" = "Connect to a share that supports encrypted SMB3.";
+"smbAddress" = "SMB share address";
+"smbConnectionFailed" = "Could not open the encrypted SMB3 share. Check the address, account and server settings.";
+"rawWiFiOnly" = "This protocol cannot guarantee Wi-Fi-only transfers. Upload was stopped.";

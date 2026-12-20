@@ -1,3 +1,3 @@
 "NSCameraUsageDescription" = "Aparat służy do skanowania dokumentów do PDF.";
 "NSFaceIDUsageDescription" = "Face ID odblokowuje Cloudorę zamiast PIN-u aplikacji.";
-"NSLocalNetworkUsageDescription" = "Połącz się z serwerem Nextcloud w sieci lokalnej.";
+"NSLocalNetworkUsageDescription" = "Połącz się z własnym serwerem plików w sieci lokalnej.";

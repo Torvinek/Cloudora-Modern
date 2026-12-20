@@ -18,7 +18,7 @@ objects = {
     projectDirPath = "";
     projectRoot = "";
     preferredProjectObjectVersion = "77";
-    packageReferences = (000000000000000000000028);
+    packageReferences = (000000000000000000000028, 00000000000000000000002B);
     targets = (000000000000000000000005, 000000000000000000000014);
 };
 000000000000000000000002 = {
@@ -48,7 +48,7 @@ objects = {
     buildRules = ();
     dependencies = ();
     fileSystemSynchronizedGroups = (000000000000000000000004);
-    packageProductDependencies = (000000000000000000000029);
+    packageProductDependencies = (000000000000000000000029, 00000000000000000000002C);
     name = "Cloudora";
     productName = "Cloudora";
     productReference = 000000000000000000000006;
@@ -70,7 +70,7 @@ objects = {
 000000000000000000000008 = {
     isa = "PBXFrameworksBuildPhase";
     buildActionMask = "2147483647";
-    files = (00000000000000000000002A);
+    files = (00000000000000000000002A, 00000000000000000000002D);
     runOnlyForDeploymentPostprocessing = "0";
 };
 00000000000000000000000F = {
@@ -124,7 +124,8 @@ objects = {
     INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown";
     INFOPLIST_KEY_NSCameraUsageDescription = "Scan paper documents to PDF.";
     INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock Cloudora with Face ID instead of the app PIN.";
-    INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Connect to your Nextcloud server on the local network.";
+    INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Connect to your file server on the local network.";
+    LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
     "ARCHS[sdk=iphoneos*]" = "arm64";
 };
 };
@@ -161,7 +162,8 @@ objects = {
     INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown";
     INFOPLIST_KEY_NSCameraUsageDescription = "Scan paper documents to PDF.";
     INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock Cloudora with Face ID instead of the app PIN.";
-    INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Connect to your Nextcloud server on the local network.";
+    INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Connect to your file server on the local network.";
+    LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
     "ARCHS[sdk=iphoneos*]" = "arm64";
 };
 };
@@ -177,6 +179,9 @@ objects = {
 000000000000000000000028 = { isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/weichsel/ZIPFoundation.git"; requirement = { kind = exactVersion; version = "0.9.21"; }; };
 000000000000000000000029 = { isa = XCSwiftPackageProductDependency; package = 000000000000000000000028; productName = ZIPFoundation; };
 00000000000000000000002A = { isa = PBXBuildFile; productRef = 000000000000000000000029; };
+00000000000000000000002B = { isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/amosavian/AMSMB2.git"; requirement = { kind = exactVersion; version = "4.0.3"; }; };
+00000000000000000000002C = { isa = XCSwiftPackageProductDependency; package = 00000000000000000000002B; productName = AMSMB2; };
+00000000000000000000002D = { isa = PBXBuildFile; productRef = 00000000000000000000002C; };
 };
 rootObject = 000000000000000000000001;
 }

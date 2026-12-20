@@ -32,9 +32,9 @@ final class TransferMeter: RedirectPolicy, URLSessionDownloadDelegate, @unchecke
         currentTask?.resume()
     }
 
-    private func sample(_ task: URLSessionTask, _ current: Int64, _ total: Int64) {
+    func sample(_ current: Int64, _ total: Int64, task: URLSessionTask? = nil) {
         lock.lock()
-        currentTask = task
+        if let task = task { currentTask = task }
         let now = ProcessInfo.processInfo.systemUptime
         let elapsed = now - last
         guard !paused, !reported || (elapsed >= 0.75 && current > bytes) || (current == total && total > 0) else {
@@ -51,13 +51,34 @@ final class TransferMeter: RedirectPolicy, URLSessionDownloadDelegate, @unchecke
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,
                     totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
-        sample(task, totalBytesSent, totalBytesExpectedToSend)
+        sample(totalBytesSent, totalBytesExpectedToSend, task: task)
     }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
                     totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
-        sample(downloadTask, totalBytesWritten, totalBytesExpectedToWrite)
+        sample(totalBytesWritten, totalBytesExpectedToWrite, task: downloadTask)
     }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {}
+}
+
+final class TransferSignal: @unchecked Sendable {
+    private let lock = NSLock()
+    private var cancelled = false
+
+    var isCancelled: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return cancelled
+    }
+
+    func run<T>(_ operation: () async throws -> T) async throws -> T {
+        try await withTaskCancellationHandler(operation: operation, onCancel: { self.cancel() })
+    }
+
+    private func cancel() {
+        lock.lock()
+        cancelled = true
+        lock.unlock()
+    }
 }

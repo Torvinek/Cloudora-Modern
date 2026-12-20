@@ -2,13 +2,14 @@ import Foundation
 
 struct ServerCheck: Identifiable {
     enum Service: String {
-        case installation, ocs, webDAV
+        case installation, ocs, webDAV, smb
 
         var title: String {
             switch self {
             case .installation: return tr("diagnosticInstallation")
             case .ocs: return "Nextcloud OCS"
             case .webDAV: return "WebDAV"
+            case .smb: return "SMB3"
             }
         }
     }
@@ -24,6 +25,12 @@ struct ServerCheck: Identifiable {
     var id: Service { service }
 
     static func run(for account: Account) async -> [Self] {
+        if account.kind == .smb {
+            return [await check(.smb) {
+                _ = try await SMBStorage(account: account).children(at: "")
+                return .success()
+            }]
+        }
         guard account.kind == .nextcloud else {
             return [await check(.webDAV) {
                 try await WebDAV(account: account).validateRoot()

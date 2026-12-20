@@ -25,12 +25,44 @@ final class SMBShareTests: XCTestCase {
               let password = environment["CLOUDORA_SMB_TEST_PASSWORD"] else {
             throw XCTSkip("Requires the disposable Samba share")
         }
-        let share = try SMBShare(address)
-        let names = try await share.listRoot(login: login, password: password)
-        XCTAssertEqual(names, ["smb-test.txt"])
+        guard let url = URL(string: address) else { throw CloudError.address }
+        let storage = SMBStorage(account: Account(server: url, login: login, password: password,
+                                                 uid: login, kind: .smb))
+        let rows = try await storage.children(at: "")
+        XCTAssertEqual(rows.map(\.name), ["smb-test.txt"])
+        let rejected = SMBStorage(account: Account(server: url, login: login, password: password + "-invalid",
+                                                  uid: login, kind: .smb))
         do {
-            _ = try await share.listRoot(login: login, password: password + "-invalid")
+            _ = try await rejected.children(at: "")
             XCTFail("Samba accepted incorrect credentials")
         } catch SMBShare.SMBError.connect {}
+
+        let folder = "/Cloudora test " + UUID().uuidString
+        let source = folder + "/żółć.txt"
+        let copy = folder + "/second.txt"
+        let moved = folder + "/renamed.txt"
+        let local = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let received = local.appendingPathExtension("download")
+        defer {
+            try? FileManager.default.removeItem(at: local)
+            try? FileManager.default.removeItem(at: received)
+        }
+        let data = Data("Encrypted SMB3 test".utf8)
+        try data.write(to: local)
+        try await storage.perform(.createFolder(folder))
+        try await storage.upload(local, to: source, wifiOnly: false, meter: nil)
+        do {
+            try await storage.upload(local, to: source, wifiOnly: false, meter: nil)
+            XCTFail("A transfer must not overwrite an existing destination")
+        } catch {}
+        try await storage.perform(.copy(source, to: copy))
+        try await storage.perform(.move(copy, to: moved))
+        try await storage.download(moved, to: received, meter: nil)
+        XCTAssertEqual(try Data(contentsOf: received), data)
+        let contents = try await storage.children(at: folder)
+        XCTAssertEqual(Set(contents.map(\.path)), Set([source, moved]))
+        try await storage.perform(.delete(folder, folder: true))
+        let final = try await storage.children(at: "")
+        XCTAssertEqual(final.map(\.name), ["smb-test.txt"])
     }
 }

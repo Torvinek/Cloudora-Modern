@@ -37,7 +37,7 @@ final class ServerTests: XCTestCase {
         XCTAssertEqual(saved.id, account.id)
         let dav = WebDAV(account: saved)
         XCTAssertEqual(dav.root.absoluteString, "https://files.example.org:8443/share/Projekt%20A/")
-        XCTAssertEqual(dav.capabilities, [])
+        XCTAssertEqual(dav.capabilities, [.httpResources])
         XCTAssertThrowsError(try dav.request(URL(string: "https://files.example.org/share/")!, "GET"))
     }
 

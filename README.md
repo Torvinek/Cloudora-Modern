@@ -12,6 +12,10 @@ Niezależny klient Nextcloud i WebDAV dla iPhone’a i iPada. SwiftUI, MVVM, URL
 
 Wybierz **WebDAV** podczas dodawania konta. Podaj pełny adres folderu WebDAV, np. `https://files.example.org:8443/dav/projekty/`, oraz login i hasło do tego serwera. Konto korzysta z uwierzytelniania Basic przez HTTPS. W Plikach są dostępne transfery, operacje na folderach i kopie offline. Ulubione, Zdjęcia, linki publiczne, kosz i wersjonowanie są dostępne na kontach Nextcloud.
 
+### SMB3
+
+Wybierz **SMB3** podczas dodawania konta, wpisz adres udziału, np. `smb://nas.example.org/Pliki/Projekty`, i zaloguj się danymi z serwera. Cloudora wymaga szyfrowania SMB3. Możesz przeglądać pliki, przesyłać je i zapisywać offline. Odtwarzacz otwiera plik po pobraniu. Przy włączonej opcji wysyłania tylko przez Wi-Fi Cloudora zatrzymuje wysyłanie przez SMB.
+
 ## Korzystanie
 
 - W Plikach przycisk + tworzy folder lub otwiera selektor plików i zdjęć. W menu pliku są operacje WebDAV, eksport, kopia offline i publiczny link tylko do odczytu. Link działa zgodnie z polityką serwera.

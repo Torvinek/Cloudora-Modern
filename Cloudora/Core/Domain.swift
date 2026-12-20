@@ -36,14 +36,34 @@ func message(_ error: Error) -> String {
     }
     if let media = error as? MediaProblem { return media.errorDescription ?? tr("operationError") }
     if let text = error as? TextProblem { return text.errorDescription ?? tr("operationError") }
+    if let network = error as? SMBShare.SMBError { return network.errorDescription ?? tr("operationError") }
+    if let network = error as? RawTransferError { return network.errorDescription ?? tr("operationError") }
     if let zip = error as? ZipProblem { return zip.errorDescription ?? tr("operationError") }
     return (error as? CloudError)?.errorDescription ?? tr("operationError")
 }
 
 enum ServerKind: String, CaseIterable, Codable {
-    case nextcloud, webDAV
+    case nextcloud, webDAV, smb
 
-    var title: String { self == .nextcloud ? "Nextcloud" : "WebDAV" }
+    var title: String {
+        switch self {
+        case .nextcloud: return "Nextcloud"
+        case .webDAV: return "WebDAV"
+        case .smb: return "SMB3"
+        }
+    }
+
+    var prefix: String { self == .smb ? "smb://" : "https://" }
+
+    func address(_ input: String) throws -> URL {
+        if self == .smb {
+            let input = input.trimmingCharacters(in: .whitespacesAndNewlines)
+            _ = try SMBShare(input)
+            guard let url = URL(string: input) else { throw CloudError.address }
+            return url
+        }
+        return try Paths.server(input)
+    }
 }
 
 struct Account: Codable, Identifiable {
@@ -65,7 +85,7 @@ struct Account: Codable, Identifiable {
         self.connectionType = kind
     }
 
-    var label: String { login + " · " + String(server.absoluteString.dropFirst("https://".count)) }
+    var label: String { login + " · " + String(server.absoluteString.dropFirst(kind.prefix.count)) }
 }
 
 struct Profile: Decodable {

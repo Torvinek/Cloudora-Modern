@@ -29,6 +29,8 @@ final class Accounts: ObservableObject {
             account.uid = profile.id
         case .webDAV:
             try await WebDAV(account: account).validateRoot()
+        case .smb:
+            _ = try await SMBStorage(account: account).children(at: "")
         }
         try Task.checkCancellation()
         if let match = profiles.first(where: { $0.kind == kind && $0.server == server && $0.uid == account.uid }) {
@@ -130,7 +132,10 @@ final class Workspace: ObservableObject {
         self.account = account
         let nextcloud = account.kind == .nextcloud ? Nextcloud(account: account) : nil
         self.nextcloud = nextcloud
-        provider = nextcloud?.files ?? WebDAV(account: account)
+        switch account.kind {
+        case .nextcloud, .webDAV: provider = nextcloud?.files ?? WebDAV(account: account)
+        case .smb: provider = SMBStorage(account: account)
+        }
         store = LocalStore(owner: account.id)
         network.start(queue: DispatchQueue(label: "pl.torvin.cloudora.connectivity"))
         store.cleanTemp()
@@ -291,9 +296,15 @@ final class Workspace: ObservableObject {
     }
 
     func play(_ item: Entry) {
-        let queue = PlaybackQueue(startingWith: item, in: visible)
-        media = PlaybackSelection(queue: queue, origin: playbackOrigin(for: item, offlineOnly: offline),
-                                  offlineOnly: offline, resumes: true)
+        let origin = playbackOrigin(for: item, offlineOnly: offline)
+        let supportsStreaming = provider.capabilities.contains(.httpResources)
+        let queue = PlaybackQueue(startingWith: item, in: offline || supportsStreaming ? visible : [])
+        let selection = PlaybackSelection(queue: queue, origin: origin, offlineOnly: offline, resumes: true)
+        if case .remote = origin, !supportsStreaming {
+            enqueue(.playback(selection), item.path)
+        } else {
+            media = selection
+        }
     }
 
     func play(_ selection: PlaybackSelection, from downloaded: URL) {

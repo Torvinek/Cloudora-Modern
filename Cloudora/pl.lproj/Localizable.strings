@@ -286,3 +286,8 @@
 "diagnosticTimeout" = "Serwer nie odpowiedział na czas.";
 "diagnosticRedirect" = "Serwer przekierował żądanie. Podaj końcowy adres HTTPS.";
 "diagnosticUnavailable" = "Serwer jest chwilowo niedostępny (HTTP 503).";
+
+"smbHint" = "Połącz się z udziałem obsługującym szyfrowane SMB3.";
+"smbAddress" = "Adres udziału SMB";
+"smbConnectionFailed" = "Nie udało się otworzyć szyfrowanego udziału SMB3. Sprawdź adres, konto i ustawienia serwera.";
+"rawWiFiOnly" = "Ten protokół nie gwarantuje przesyłania wyłącznie przez Wi-Fi. Wysyłanie zostało zatrzymane.";

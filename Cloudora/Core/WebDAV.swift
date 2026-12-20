@@ -38,7 +38,7 @@ struct WebDAV: StorageProvider {
          listingBody: String = DAV.basicList) {
         self.account = account
         self.root = Self.collectionURL(root ?? account.server)
-        self.capabilities = capabilities
+        self.capabilities = capabilities.union(.httpResources)
         self.listingBody = listingBody
     }
 
