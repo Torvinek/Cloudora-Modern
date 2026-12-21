@@ -13,9 +13,7 @@ struct DownloadMeasurementView: View {
                 Section(header: Text(file.name)) {
                     if let measurement = measurement {
                         Text(String(format: tr("networkSpeed"), measurement.megabitsPerSecond))
-                        if let responseSeconds = measurement.responseSeconds {
-                            Text(String(format: tr("networkResponse"), responseSeconds * 1000))
-                        }
+                        Text(String(format: tr("networkResponse"), measurement.responseSeconds * 1000))
                         Text(ByteCountFormatter.string(fromByteCount: measurement.bytes, countStyle: .file))
                             .foregroundColor(.secondary)
                     } else if let problem = problem {

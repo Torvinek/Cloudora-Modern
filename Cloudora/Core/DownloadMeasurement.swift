@@ -28,7 +28,7 @@ struct DownloadMeasurement {
     static let sampleLimit = 8_388_608
 
     let bytes: Int64
-    let responseSeconds: Double?
+    let responseSeconds: Double
     let transferSeconds: Double
 
     var megabitsPerSecond: Double { Double(bytes) * 8 / 1_000_000 / max(transferSeconds, 0.001) }
@@ -41,71 +41,66 @@ struct DownloadMeasurement {
         var sample = request
         sample.cachePolicy = .reloadIgnoringLocalCacheData
         range.apply(to: &sample, revision: revision)
-        sample.timeoutInterval = 20
-        let meter = DownloadSampleReader(limit: limit)
-        let start = ProcessInfo.processInfo.systemUptime
-        let (file, response): (URL, URLResponse)
-        do {
-            (file, response) = try await HTTP.session.download(for: sample, delegate: meter)
-        } catch {
-            if Task.isCancelled { throw CancellationError() }
-            if meter.rejected { throw MediaProblem.invalidRange }
-            throw error
+        let stream = AsyncThrowingStream<Self, Error> { continuation in
+            let configuration = HTTP.configuration()
+            configuration.timeoutIntervalForRequest = 15
+            configuration.timeoutIntervalForResource = 30
+            let reader = DownloadSampleReader(range: range, completion: continuation)
+            let session = URLSession(configuration: configuration, delegate: reader, delegateQueue: nil)
+            continuation.onTermination = { _ in
+                DispatchQueue.global(qos: .utility).async { session.invalidateAndCancel() }
+            }
+            session.dataTask(with: sample).resume()
         }
-        defer { try? FileManager.default.removeItem(at: file) }
-        let info = try range.validate(response)
-        let bytes = Int64(try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0)
-        guard bytes == info.bytes else { throw MediaProblem.invalidRange }
-        let elapsed = ProcessInfo.processInfo.systemUptime - start
-        return DownloadMeasurement(bytes: bytes, responseSeconds: meter.responseSeconds,
-                                   transferSeconds: meter.transferSeconds ?? elapsed)
+        var reader = stream.makeAsyncIterator()
+        guard let result = try await reader.next() else { throw CancellationError() }
+        return result
     }
 }
 
-private final class DownloadSampleReader: RedirectPolicy, URLSessionDownloadDelegate, @unchecked Sendable {
-    private let limit: Int64
-    private let lock = NSLock()
-    private var invalid = false
-    private var timing: URLSessionTaskTransactionMetrics?
+private final class DownloadSampleReader: RedirectPolicy, URLSessionDataDelegate, @unchecked Sendable {
+    private let range: MediaRange
+    private let completion: AsyncThrowingStream<DownloadMeasurement, Error>.Continuation
+    private let started = ProcessInfo.processInfo.systemUptime
+    private var responseTime = 0.0
+    private var expected: Int64 = 0
+    private var received: Int64 = 0
+    private var failure: Error?
 
-    init(limit: Int64) { self.limit = limit }
-
-    var rejected: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return invalid
+    init(range: MediaRange, completion: AsyncThrowingStream<DownloadMeasurement, Error>.Continuation) {
+        self.range = range
+        self.completion = completion
     }
 
-    var responseSeconds: Double? {
-        lock.lock()
-        defer { lock.unlock() }
-        guard let start = timing?.fetchStartDate, let end = timing?.responseStartDate else { return nil }
-        return max(0, end.timeIntervalSince(start))
-    }
-
-    var transferSeconds: Double? {
-        lock.lock()
-        defer { lock.unlock() }
-        guard let start = timing?.responseStartDate, let end = timing?.responseEndDate else { return nil }
-        return max(0, end.timeIntervalSince(start))
-    }
-
-    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
-                    totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
-        let wrongStatus = (downloadTask.response as? HTTPURLResponse).map { $0.statusCode != 206 } ?? false
-        if wrongStatus || totalBytesWritten > limit || totalBytesExpectedToWrite > limit {
-            lock.lock()
-            invalid = true
-            lock.unlock()
-            downloadTask.cancel()
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        do {
+            expected = try range.validate(response).bytes
+            responseTime = ProcessInfo.processInfo.systemUptime
+            completionHandler(.allow)
+        } catch {
+            failure = error
+            completionHandler(.cancel)
         }
     }
 
-    func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
-        lock.lock()
-        timing = metrics.transactionMetrics.last
-        lock.unlock()
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        received += Int64(data.count)
+        if received > expected {
+            failure = MediaProblem.invalidRange
+            dataTask.cancel()
+        }
     }
 
-    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {}
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if let error = failure ?? error {
+            completion.finish(throwing: error)
+        } else if expected > 0, received == expected {
+            completion.yield(DownloadMeasurement(bytes: received, responseSeconds: responseTime - started,
+                                                 transferSeconds: ProcessInfo.processInfo.systemUptime - responseTime))
+            completion.finish()
+        } else {
+            completion.finish(throwing: MediaProblem.invalidRange)
+        }
+    }
 }

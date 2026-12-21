@@ -136,7 +136,7 @@ final class BrowserReturnTests: XCTestCase {
         let actions = app.buttons["file-actions:/queue-test.txt"]
         XCTAssertTrue(actions.waitForExistence(timeout: 20))
         actions.tap()
-        app.buttons["Download"].tap()
+        app.buttons["Download and export"].tap()
         app.terminate()
         app.launch()
         let transfers = app.buttons["tab-transfers"]
