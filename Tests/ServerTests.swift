@@ -141,7 +141,7 @@ final class ServerTests: XCTestCase {
         XCTAssertEqual(reported.length, Int64(payload.count))
         XCTAssertEqual(reported.bytes, 5)
         XCTAssertEqual(body, payload.subdata(in: 3..<8))
-        // The iOS UI suite exercises timing and cancellation with its own TLS server.
+        // The iOS UI suite measures the sample against its TLS fixture.
         var sampleRequest = try provider.mediaRequest(for: path)
         let sample = try DownloadMeasurement.sampleRange(size: Int64(payload.count))
         sample.apply(to: &sampleRequest, revision: nil)
