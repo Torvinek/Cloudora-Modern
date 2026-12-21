@@ -41,66 +41,94 @@ struct DownloadMeasurement {
         var sample = request
         sample.cachePolicy = .reloadIgnoringLocalCacheData
         range.apply(to: &sample, revision: revision)
-        let stream = AsyncThrowingStream<Self, Error> { continuation in
-            let configuration = HTTP.configuration()
-            configuration.timeoutIntervalForRequest = 15
-            configuration.timeoutIntervalForResource = 30
-            let reader = DownloadSampleReader(range: range, completion: continuation)
-            let session = URLSession(configuration: configuration, delegate: reader, delegateQueue: nil)
-            continuation.onTermination = { _ in
-                DispatchQueue.global(qos: .utility).async { session.invalidateAndCancel() }
-            }
-            session.dataTask(with: sample).resume()
-        }
-        var reader = stream.makeAsyncIterator()
-        guard let result = try await reader.next() else { throw CancellationError() }
-        return result
+        return try await DownloadSampleReader(range: range).read(sample)
     }
 }
 
 private final class DownloadSampleReader: RedirectPolicy, URLSessionDataDelegate, @unchecked Sendable {
     private let range: MediaRange
-    private let completion: AsyncThrowingStream<DownloadMeasurement, Error>.Continuation
+    private let lock = NSLock()
+    private var completion: CheckedContinuation<DownloadMeasurement, Error>?
+    private var outcome: Result<DownloadMeasurement, Error>?
+    private var session: URLSession?
     private let started = ProcessInfo.processInfo.systemUptime
     private var responseTime = 0.0
     private var expected: Int64 = 0
     private var received: Int64 = 0
-    private var failure: Error?
 
-    init(range: MediaRange, completion: AsyncThrowingStream<DownloadMeasurement, Error>.Continuation) {
-        self.range = range
+    init(range: MediaRange) { self.range = range }
+
+    func read(_ request: URLRequest) async throws -> DownloadMeasurement {
+        try await withTaskCancellationHandler(operation: {
+            try await withCheckedThrowingContinuation { continuation in
+                start(request, completion: continuation)
+            }
+        }, onCancel: { self.finish(.failure(CancellationError())) })
+    }
+
+    private func start(_ request: URLRequest, completion: CheckedContinuation<DownloadMeasurement, Error>) {
+        lock.lock()
+        if let outcome = outcome {
+            lock.unlock()
+            completion.resume(with: outcome)
+            return
+        }
+        let configuration = HTTP.configuration()
+        configuration.timeoutIntervalForRequest = 15
+        configuration.timeoutIntervalForResource = 30
+        let session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
+        let task = session.dataTask(with: request)
+        self.session = session
         self.completion = completion
+        lock.unlock()
+
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 30) { [weak self] in
+            self?.finish(.failure(URLError(.timedOut)))
+        }
+        task.resume()
+    }
+
+    private func finish(_ result: Result<DownloadMeasurement, Error>) {
+        lock.lock()
+        guard outcome == nil else { lock.unlock(); return }
+        outcome = result
+        let completion = completion
+        let session = session
+        self.completion = nil
+        self.session = nil
+        lock.unlock()
+
+        completion?.resume(with: result)
+        if let session = session {
+            DispatchQueue.global(qos: .utility).async { session.invalidateAndCancel() }
+        }
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
-                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+                    completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void) {
         do {
             expected = try range.validate(response).bytes
             responseTime = ProcessInfo.processInfo.systemUptime
             completionHandler(.allow)
         } catch {
-            failure = error
+            finish(.failure(error))
             completionHandler(.cancel)
         }
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         received += Int64(data.count)
-        if received > expected {
-            failure = MediaProblem.invalidRange
-            dataTask.cancel()
-        }
+        if received > expected { finish(.failure(MediaProblem.invalidRange)) }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        if let error = failure ?? error {
-            completion.finish(throwing: error)
+        if let error = error {
+            finish(.failure(error))
         } else if expected > 0, received == expected {
-            completion.yield(DownloadMeasurement(bytes: received, responseSeconds: responseTime - started,
-                                                 transferSeconds: ProcessInfo.processInfo.systemUptime - responseTime))
-            completion.finish()
+            finish(.success(DownloadMeasurement(bytes: received, responseSeconds: responseTime - started,
+                                                transferSeconds: ProcessInfo.processInfo.systemUptime - responseTime)))
         } else {
-            completion.finish(throwing: MediaProblem.invalidRange)
+            finish(.failure(MediaProblem.invalidRange))
         }
     }
 }
