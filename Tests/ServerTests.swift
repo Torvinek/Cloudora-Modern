@@ -1,7 +1,4 @@
 import XCTest
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
 @testable import Cloudora
 
 final class ServerTests: XCTestCase {
@@ -144,19 +141,13 @@ final class ServerTests: XCTestCase {
         XCTAssertEqual(reported.length, Int64(payload.count))
         XCTAssertEqual(reported.bytes, 5)
         XCTAssertEqual(body, payload.subdata(in: 3..<8))
-        do {
-            let measurement = try await DownloadMeasurement.run(provider.mediaRequest(for: path),
-                                                                revision: nil, size: Int64(payload.count))
-            XCTAssertEqual(measurement.bytes, Int64(payload.count - 1))
-            XCTAssertGreaterThan(measurement.megabitsPerSecond, 0)
-        } catch {
-            var diagnostic = try provider.mediaRequest(for: path)
-            diagnostic.setValue("bytes=1-\(payload.count - 1)", forHTTPHeaderField: "Range")
-            diagnostic.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
-            let (data, reply) = try await HTTP.session.data(for: diagnostic)
-            let response = reply as? HTTPURLResponse
-            XCTFail("Measurement failed: \(error), diagnostic response \(response?.statusCode ?? 0), \(data.count) bytes")
-        }
+        // The iOS UI suite exercises timing and cancellation with its own TLS server.
+        var sampleRequest = try provider.mediaRequest(for: path)
+        let sample = try DownloadMeasurement.sampleRange(size: Int64(payload.count))
+        sample.apply(to: &sampleRequest, revision: nil)
+        let (sampleBody, sampleResponse) = try await HTTP.session.data(for: sampleRequest)
+        XCTAssertEqual(try sample.validate(sampleResponse).bytes, Int64(payload.count - 1))
+        XCTAssertEqual(sampleBody, Data(payload.dropFirst()))
         let recovery = try await api.recoveryFeatures()
         XCTAssertTrue(recovery?.trash == true)
         XCTAssertTrue(recovery?.versions == true)

@@ -33,11 +33,15 @@ struct DownloadMeasurement {
 
     var megabitsPerSecond: Double { Double(bytes) * 8 / 1_000_000 / max(transferSeconds, 0.001) }
 
-    static func run(_ request: URLRequest, revision: StrongETag?, size: Int64) async throws -> Self {
+    static func sampleRange(size: Int64) throws -> MediaRange {
         guard size > 1 else { throw MediaProblem.invalidRange }
         // Some WebDAV servers reply with HTTP 200 when a range covers the entire file.
         let limit = min(Int64(sampleLimit), size - 1)
-        let range = try MediaRange(first: 1, length: Int(limit), toEnd: false)
+        return try MediaRange(first: 1, length: Int(limit), toEnd: false)
+    }
+
+    static func run(_ request: URLRequest, revision: StrongETag?, size: Int64) async throws -> Self {
+        let range = try sampleRange(size: size)
         var sample = request
         sample.cachePolicy = .reloadIgnoringLocalCacheData
         range.apply(to: &sample, revision: revision)
