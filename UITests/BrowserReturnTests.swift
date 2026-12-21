@@ -27,6 +27,7 @@ final class BrowserReturnTests: XCTestCase {
         }
         addWebDAVAccountAndReturnToNextcloud(in: app)
         verifyPendingTransferSurvivesRelaunch(in: app)
+        verifyDownloadMeasurement(in: app)
         let menu = app.buttons["file-actions:/sample.swift"]
         XCTAssertTrue(menu.waitForExistence(timeout: 15))
         menu.tap()
@@ -130,6 +131,20 @@ final class BrowserReturnTests: XCTestCase {
         first.tap()
         let back = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "sample.wav"), object: title)
         XCTAssertEqual(XCTWaiter.wait(for: [back], timeout: 10), .completed)
+    }
+
+    private func verifyDownloadMeasurement(in app: XCUIApplication) {
+        let actions = app.buttons["file-actions:/speed-test.bin"]
+        for _ in 0..<4 {
+            if actions.waitForExistence(timeout: 3), actions.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(actions.isHittable)
+        actions.tap()
+        app.buttons["Measure download speed"].tap()
+        XCTAssertTrue(app.staticTexts["network-measurement-speed"].waitForExistence(timeout: 30))
+        app.buttons["Close"].tap()
+        app.swipeDown()
     }
 
     private func verifyPendingTransferSurvivesRelaunch(in app: XCUIApplication) {

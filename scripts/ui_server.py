@@ -13,6 +13,8 @@ sample = "let greeting = \"Hello\"\n"
 revision = 1
 sample_path = "/cloud/remote.php/dav/files/test/sample.swift"
 queue_path = "/cloud/remote.php/dav/files/test/queue-test.txt"
+speed_path = "/cloud/remote.php/dav/files/test/speed-test.bin"
+speed_sample = bytes(1_100_000)
 audio_path = "/cloud/remote.php/dav/files/test/sample.wav"
 next_audio_path = "/cloud/remote.php/dav/files/test/track-next.wav"
 dav_root = "/webdav/public/"
@@ -66,7 +68,9 @@ class Handler(BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError, ssl.SSLError):
                 pass
         elif self.path in tracks:
-            self.send_audio(*tracks[self.path])
+            self.send_range(*tracks[self.path], mime="audio/wav")
+        elif self.path == speed_path:
+            self.send_range(speed_sample, "speed-fixture", mime="application/octet-stream")
         elif self.path == "/cloud/status.php":
             self.send({"installed": True, "maintenance": False, "needsDbUpgrade": False, "versionstring": "32.0.0"})
         elif "/cloud/user?" in self.path:
@@ -74,23 +78,23 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send_error(404)
 
-    def send_audio(self, audio, etag):
+    def send_range(self, data, etag, mime):
         requested = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
         if requested is None:
             self.send_error(400)
             return
         start = int(requested[1])
-        end = min(int(requested[2]) if requested[2] else len(audio) - 1, len(audio) - 1)
+        end = min(int(requested[2]) if requested[2] else len(data) - 1, len(data) - 1)
         if start > end:
             self.send_error(416)
             return
         self.send_response(206)
-        self.send_header("Content-Type", "audio/wav")
+        self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(end - start + 1))
-        self.send_header("Content-Range", f"bytes {start}-{end}/{len(audio)}")
+        self.send_header("Content-Range", f"bytes {start}-{end}/{len(data)}")
         self.send_header("ETag", f'"{etag}"')
         self.end_headers()
-        self.wfile.write(audio[start:end+1])
+        self.wfile.write(data[start:end+1])
 
     def do_PUT(self):
         global sample, revision
@@ -129,6 +133,10 @@ class Handler(BaseHTTPRequestHandler):
             </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
             <d:response><d:href>{queue_path}</d:href><d:propstat><d:prop>
             <d:resourcetype/><d:getcontenttype>text/plain</d:getcontenttype><d:getcontentlength>22</d:getcontentlength>
+            </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+            <d:response><d:href>{speed_path}</d:href><d:propstat><d:prop>
+            <d:resourcetype/><d:getcontenttype>application/octet-stream</d:getcontenttype>
+            <d:getcontentlength>{len(speed_sample)}</d:getcontentlength><d:getetag>"speed-fixture"</d:getetag>
             </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
             {audio_entries}</d:multistatus>""",
                       "application/xml", 207)
